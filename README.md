@@ -39,15 +39,16 @@ let path = "NEM12.zip"
 
 match NemFile.read path with
 | Ok data ->
-  printfn "%s file created %A" data.Header.VersionHeader data.Header.CreationDate
+  printfn $"{data.Header.VersionHeader} file created {data.Header.CreationDate}"
 
   for nmi in NemData.nmis data do
-    printfn "%s has channels %s" nmi (String.concat ", " (NemData.channels nmi data))
+    let channels = String.concat ", " (NemData.channels nmi data)
+    printfn $"{nmi} has channels {channels}"
 
-  for reading in data.Readings.["VABD000163"].["E1"] |> List.truncate 3 do
-    printfn "%O to %O: %A %s" reading.TStart reading.TEnd reading.ReadValue reading.Uom
+  for reading in data.Readings["VABD000163"]["E1"] |> List.truncate 3 do
+    printfn $"{reading.TStart} to {reading.TEnd}: {reading.ReadValue} {reading.Uom}"
 | Error error ->
-  printfn "Could not read %s: %s" path (NemError.describe error)
+  printfn $"Could not read {path}: {NemError.describe error}"
 ```
 
 `NemData` holds the header, the readings (nested by NMI and channel) and the
@@ -70,13 +71,16 @@ let options = { DataOptions.defaults with SetInterval = Some 30 }
 
 match Outputs.wideFrame options data with
 | Some frame ->
-  printfn "Columns: %s" (String.concat ", " frame.Columns)
-  printfn "Rows: %d" (Frame.count frame)
+  let columns = String.concat ", " frame.Columns
+  printfn $"Columns: {columns}"
+  printfn $"Rows: {Frame.count frame}"
 
-  frame
-  |> Frame.filter (fun row -> Frame.cellText "nmi" row = Some "VABD000163")
-  |> Frame.sumColumn "E1"
-  |> printfn "Total E1: %f"
+  let total =
+    frame
+    |> Frame.filter (fun row -> Frame.cellText "nmi" row = Some "VABD000163")
+    |> Frame.sumColumn "E1"
+
+  printfn $"Total E1: {total}"
 | None ->
   printfn "No readings in this file"
 ```
@@ -94,10 +98,10 @@ CSV.
 
 ```fsharp
 Outputs.outputAsCsv "input.zip" "out" None
-|> Result.iter (List.iter (printfn "Created %s"))
+|> Result.iter (List.iter (fun path -> printfn $"Created {path}"))
 
 Outputs.outputAsDailyCsv "input.zip" "out"
-|> Result.iter (printfn "Created %s")
+|> Result.iter (fun path -> printfn $"Created {path}")
 ```
 
 `outputAsCsv` writes one transposed CSV per NMI, and `outputAsDailyCsv` writes
