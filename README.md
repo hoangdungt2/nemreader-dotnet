@@ -28,11 +28,12 @@ archives are detected from their contents, so file names do not matter.
 open System
 open NemReader
 
-let path = "examples/unzipped/Example_NEM12_actual_interval.csv"
+// Plain CSV files and single entry zip archives both work.
+let path = "NEM12.zip"
 
 match NemFile.read path with
 | Ok data ->
-  printfn "%s file created %O" data.Header.VersionHeader data.Header.CreationDate
+  printfn "%s file created %A" data.Header.VersionHeader data.Header.CreationDate
 
   for nmi in NemData.nmis data do
     printfn "%s has channels %s" nmi (String.concat ", " (NemData.channels nmi data))
@@ -110,7 +111,7 @@ nemreader --version
 Add `--verbose` to print parser warnings. From a clone:
 
 ```
-dotnet run --project src/NemReader.Cli -- list-nmis "examples/unzipped/Example_NEM12_actual_interval.csv"
+dotnet run --project src/NemReader.Cli -- list-nmis "tests/NemReader.Tests/examples/unzipped/Example_NEM12_actual_interval.csv"
 ```
 
 ```
@@ -151,7 +152,8 @@ dotnet build
 dotnet test
 ```
 
-The test project uses xunit and the example files from the original repository.
+The test project uses xunit and the example files from the original repository,
+under `tests/NemReader.Tests/examples`.
 
 ## Credits
 
