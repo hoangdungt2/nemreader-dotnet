@@ -59,6 +59,90 @@ Missing header rows and other quirks of real world files are tolerated by
 default. Use `NemFile.readWith { Strict = true }` to require a header row, and
 `NemFile.readStream` to read from an open stream.
 
+## Using NemReader from C#
+
+Most .NET code is written in C#, and the library is just an assembly, so you can
+call it from a C# project without any wrappers. The package works the same way
+from either language:
+
+```
+dotnet add package NemReader
+```
+
+F# modules become static classes, so `NemFile.read` is called as written, while
+the companion modules come through with a `Module` suffix: `NemData.nmis` is
+`NemDataModule.nmis` and `NemError.describe` is `NemErrorModule.describe`.
+
+```csharp
+using System;
+using System.Linq;
+using Microsoft.FSharp.Core;
+using NemReader;
+
+var path = "Example_NEM12_actual_interval.csv";
+var result = NemFile.read(path);
+
+if (result.IsOk)
+{
+    var data = result.ResultValue;
+    Console.WriteLine($"{data.Header.VersionHeader}, created {OptionModule.ToNullable(data.Header.CreationDate):yyyy-MM-dd HH:mm}");
+
+    foreach (var nmi in NemDataModule.nmis(data))
+    {
+        var channels = NemDataModule.channels(nmi, data);
+        Console.WriteLine($"{nmi} has channels {string.Join(", ", channels)}");
+
+        foreach (var channel in channels)
+        {
+            if (!data.Readings.TryGetValue(nmi, out var byChannel)) continue;
+            if (!byChannel.TryGetValue(channel, out var readings)) continue;
+
+            foreach (var reading in readings.Take(3))
+            {
+                double? value = OptionModule.ToNullable(reading.ReadValue);
+                Console.WriteLine($"  {channel} {reading.TStart:yyyy-MM-dd HH:mm} {value:F3} {reading.Uom}");
+            }
+        }
+    }
+}
+else
+{
+    Console.WriteLine($"Could not read {path}: {NemErrorModule.describe(result.ErrorValue)}");
+}
+```
+
+Against `tests/NemReader.Tests/examples/unzipped/Example_NEM12_actual_interval.csv`
+this prints:
+
+```
+NEM12, created 2004-05-01 11:35
+VABD000163 has channels E1, Q1
+  E1 2004-02-01 00:00 1.111 kWh
+  E1 2004-02-01 00:30 1.111 kWh
+  E1 2004-02-01 01:00 1.111 kWh
+  Q1 2004-02-01 00:00 2.222 kVArh
+  Q1 2004-02-01 00:30 2.222 kVArh
+  Q1 2004-02-01 01:00 2.222 kVArh
+```
+
+A few notes on the types you will meet:
+
+- `NemFile.read` returns `FSharpResult<NemData, NemError>`. Check `IsOk` or
+  `IsError`, then read `ResultValue` or `ErrorValue`. A bad file is a value, not
+  an exception, so there is nothing to catch.
+- `Readings` is an F# map from NMI to a map of channel to readings. It
+  implements `IReadOnlyDictionary`, so `TryGetValue`, `Keys`, `Values` and the
+  indexer all work; `data.Readings["VABD000163"]["E1"]` is fine as well.
+- F# lists are `IEnumerable<T>`, so the readings for a channel, `Warnings` and
+  the results of `NemDataModule.nmis` and `NemDataModule.channels` all work with
+  LINQ.
+- Optional values are `FSharpOption<T>`. `OptionModule.ToNullable` turns
+  `Reading.ReadValue` into a `double?` and dates such as
+  `Header.CreationDate` into a `DateTime?`; when you want the value itself,
+  `OptionModule.IsSome` and `FSharpOption<T>.Value` are the pair to use.
+- The package brings `FSharp.Core` with it, so `Microsoft.FSharp.Core` and
+  `Microsoft.FSharp.Collections` are available without adding anything else.
+
 ## Tables
 
 `Outputs.longFrame` returns one row per reading with `nmi`, `suffix`, `serno`,
