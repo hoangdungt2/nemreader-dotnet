@@ -90,11 +90,15 @@ let run (output: TextWriter) (args: string list) : int =
 
       0
   | "output-csv" :: fileName :: _ ->
-    match Outputs.outputAsCsv fileName outDir setInterval with
+    match NemFile.read fileName with
     | Error error ->
       output.WriteLine(NemError.describe error)
       1
-    | Ok paths ->
+    | Ok data ->
+      printWarnings data.Warnings
+
+      let paths = Outputs.saveTransposedCsv outDir setInterval data
+
       if List.isEmpty paths then
         output.WriteLine "No readings found in this file"
 
@@ -103,11 +107,13 @@ let run (output: TextWriter) (args: string list) : int =
 
       0
   | "output-csv-daily" :: fileName :: _ ->
-    match Outputs.outputAsDailyCsv fileName outDir with
+    match NemFile.read fileName with
     | Error error ->
       output.WriteLine(NemError.describe error)
       1
-    | Ok path ->
+    | Ok data ->
+      printWarnings data.Warnings
+      let path = Outputs.saveDailyCsv outDir fileName data
       output.WriteLine(sprintf "Created %s" path)
       0
   | command :: _ ->
