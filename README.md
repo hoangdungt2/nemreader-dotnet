@@ -13,6 +13,12 @@ immutable data and results instead of exceptions.
 
 The library has no dependencies beyond `FSharp.Core`.
 
+## Supported frameworks
+
+The library targets `netstandard2.0`, so it works on .NET Framework 4.6.1 and
+later, and on .NET 6, 8, 10 and newer. The command line project and the tests
+target .NET 8 (LTS).
+
 ## Install
 
 ```
@@ -152,8 +158,9 @@ dotnet build
 dotnet test
 ```
 
-The test project uses xunit and the example files from the original repository,
-under `tests/NemReader.Tests/examples`.
+The repository includes a `global.json` that selects the .NET 8 SDK, so the
+build matches CI. The test project uses xunit and the example files from the
+original repository, under `tests/NemReader.Tests/examples`.
 
 ## Credits
 
