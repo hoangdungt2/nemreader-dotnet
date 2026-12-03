@@ -2,15 +2,22 @@ namespace NemReader
 
 open System
 
+/// A period of time produced when splitting or resampling readings.
+type DateRange =
+  { Start: DateTime
+    End: DateTime }
+
+/// The part of a reading value that falls within a single day.
+type ReadingSlice =
+  { Start: DateTime
+    End: DateTime
+    Value: float option }
+
 /// Helpers for splitting multi day readings and resampling to a fixed interval.
 module SplitDays =
 
   /// Split a reading that spans several days into one reading per day.
-  let splitReadingIntoDays
-    (start: DateTime)
-    (finish: DateTime)
-    (value: float option)
-    : (DateTime * DateTime * float option) list =
+  let splitReadingIntoDays (start: DateTime) (finish: DateTime) (value: float option) : ReadingSlice list =
     let duration = finish - start
     let totalSeconds = duration.TotalSeconds
 
@@ -24,15 +31,25 @@ module SplitDays =
     let startOfDay = start.Date
     let nextDay = startOfDay.AddDays 1.0
 
-    let rec loop (periodStart: DateTime) (accumulated: (DateTime * DateTime * float option) list) =
+    let rec loop (periodStart: DateTime) (accumulated: ReadingSlice list) =
       if periodStart >= finish then
         List.rev accumulated
       else
         let periodEnd = min finish (periodStart.AddDays 1.0)
 
-        loop periodEnd ((periodStart, periodEnd, valueBetween periodStart periodEnd) :: accumulated)
+        let slice =
+          { Start = periodStart
+            End = periodEnd
+            Value = valueBetween periodStart periodEnd }
 
-    (start, nextDay, valueBetween start nextDay) :: loop nextDay []
+        loop periodEnd (slice :: accumulated)
+
+    let firstSlice =
+      { Start = start
+        End = nextDay
+        Value = valueBetween start nextDay }
+
+    firstSlice :: loop nextDay []
 
   /// Split readings so that none of them cover more than 24 hours.
   let splitMultidayReads (readings: Reading list) : Reading list =
@@ -46,16 +63,16 @@ module SplitDays =
         [ reading ]
       else
         splitReadingIntoDays reading.TStart reading.TEnd reading.ReadValue
-        |> List.map (fun (start, finish, value) ->
+        |> List.map (fun slice ->
           { reading with
-              TStart = start
-              TEnd = finish
-              ReadValue = value
+              TStart = slice.Start
+              TEnd = slice.End
+              ReadValue = slice.Value
               ValStart = None
               ValEnd = None }))
 
   /// Equally spaced intervals between two dates, when the new interval divides evenly.
-  let newIntervals (start: DateTime) (finish: DateTime) (intervalMinutes: int) : (DateTime * DateTime) list option =
+  let newIntervals (start: DateTime) (finish: DateTime) (intervalMinutes: int) : DateRange list option =
     let delta = TimeSpan.FromMinutes(float intervalMinutes)
     let original = finish - start
 
@@ -70,7 +87,9 @@ module SplitDays =
         [ 0 .. count - 1 ]
         |> List.map (fun index ->
           let intervalStart = start.AddTicks(delta.Ticks * int64 index)
-          intervalStart, intervalStart.AddTicks delta.Ticks)
+
+          { Start = intervalStart
+            End = intervalStart.AddTicks delta.Ticks })
       )
 
   /// Round a time up to the next multiple of the interval within the hour.
@@ -81,10 +100,22 @@ module SplitDays =
       groupEnd (finish.AddMinutes 1.0) intervalMinutes
 
   let private meanOrNone (values: float list) =
-    if List.isEmpty values then None else Some(List.average values)
+    match values with
+    | [] -> None
+    | _ -> Some(List.average values)
+
+  let private sumOrNone (values: float list) =
+    match values with
+    | [] -> None
+    | _ -> Some(List.sum values)
 
   let private aggregateGroup (delta: TimeSpan) (finish: DateTime) (group: Reading list) : Reading =
     let first = List.head group
+
+    let firstOf =
+      function
+      | value :: _ -> value
+      | [] -> ""
 
     let qualities =
       group |> List.map (fun reading -> reading.QualityMethod) |> List.distinct
@@ -102,22 +133,15 @@ module SplitDays =
       |> List.distinct
 
     let qualityMethod, eventCode, eventDescription =
-      if List.length qualities = 1 then
-        first.QualityMethod,
-        (match eventCodes with
-         | code :: _ -> code
-         | [] -> ""),
-        (match eventDescriptions with
-         | description :: _ -> description
-         | [] -> "")
-      else
-        "V", first.EventCode, first.EventDesc
+      match qualities with
+      | [ quality ] -> quality, firstOf eventCodes, firstOf eventDescriptions
+      | _ -> "V", first.EventCode, first.EventDesc
 
     let values = group |> List.choose (fun reading -> reading.ReadValue)
 
     let value =
       if first.Uom.EndsWith("h", StringComparison.OrdinalIgnoreCase) then
-        if List.isEmpty values then None else Some(List.sum values)
+        sumOrNone values
       elif first.Uom.EndsWith("v", StringComparison.OrdinalIgnoreCase) then
         let nonZero = values |> List.filter (fun reading -> reading <> 0.0)
         meanOrNone (if List.isEmpty nonZero then values else nonZero)
@@ -146,11 +170,11 @@ module SplitDays =
       readings
       |> List.fold
         (fun (chunks, groups) reading ->
-          let interval = reading.TEnd - reading.TStart
+          let duration = reading.TEnd - reading.TStart
 
-          if interval = delta then
+          if duration = delta then
             [ reading ] :: chunks, groups
-          elif interval > delta then
+          elif duration > delta then
             match newIntervals reading.TStart reading.TEnd newIntervalMinutes with
             | None -> chunks, groups
             | Some intervals ->
@@ -164,10 +188,10 @@ module SplitDays =
 
               let pieces =
                 intervals
-                |> List.map (fun (start, finish) ->
+                |> List.map (fun interval ->
                   { reading with
-                      TStart = start
-                      TEnd = finish
+                      TStart = interval.Start
+                      TEnd = interval.End
                       ReadValue = value
                       ValStart = None
                       ValEnd = None })

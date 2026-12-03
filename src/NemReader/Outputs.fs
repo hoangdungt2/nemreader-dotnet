@@ -19,6 +19,11 @@ module DataOptions =
 /// Tabular output in the long and wide layouts, plus CSV files.
 module Outputs =
 
+  type private Channel =
+    { Nmi: string
+      Suffix: string
+      Readings: Reading list }
+
   type private LongRow =
     { Nmi: string
       Suffix: string
@@ -29,6 +34,12 @@ module Outputs =
       Quality: string
       EventCode: string
       EventDesc: string }
+
+  type private DaySummary =
+    { Total: float
+      Qualities: string list
+      Uom: string
+      SerialNumber: string }
 
   let private toLongRow (nmi: string) (suffix: string) (reading: Reading) =
     { Nmi = nmi
@@ -42,7 +53,7 @@ module Outputs =
       EventDesc = reading.EventDesc }
 
   /// Readings for every channel, in NMI and channel order.
-  let private channelReadings (options: DataOptions) (data: NemData) =
+  let private channelReadings (options: DataOptions) (data: NemData) : Channel list =
     [ for nmi, channels in Map.toList data.Readings do
         for suffix, readings in Map.toList channels do
           let split =
@@ -56,15 +67,15 @@ module Outputs =
             | Some minutes when minutes > 0 -> SplitDays.makeSetInterval minutes split
             | _ -> split
 
-          yield nmi, suffix, resampled ]
+          { Nmi = nmi
+            Suffix = suffix
+            Readings = resampled } ]
 
   /// One row per reading, with the NMI and channel as columns.
   let longFrame (options: DataOptions) (data: NemData) : Frame option =
-    let channels = channelReadings options data
-
-    if List.isEmpty channels then
-      None
-    else
+    match channelReadings options data with
+    | [] -> None
+    | channels ->
       let cells (row: LongRow) =
         Map.ofList
           [ "nmi", Cell.Text row.Nmi
@@ -83,20 +94,18 @@ module Outputs =
       Some
         { Columns = [ "nmi"; "suffix"; "serno"; "t_start"; "t_end"; "value"; "quality"; "evt_code"; "evt_desc" ]
           Rows =
-            [ for nmi, suffix, readings in channels do
-                for reading in readings -> toLongRow nmi suffix reading ]
+            [ for channel in channels do
+                for reading in channel.Readings -> toLongRow channel.Nmi channel.Suffix reading ]
             |> List.map cells }
 
   /// One row per interval with a column per channel.
   let wideFrame (options: DataOptions) (data: NemData) : Frame option =
-    let channels = channelReadings options data
-
-    if List.isEmpty channels then
-      None
-    else
+    match channelReadings options data with
+    | [] -> None
+    | channels ->
       let rows =
-        [ for nmi, suffix, readings in channels do
-            for reading in readings -> nmi, toLongRow nmi suffix reading ]
+        [ for channel in channels do
+            for reading in channel.Readings -> channel.Nmi, toLongRow channel.Nmi channel.Suffix reading ]
 
       let grouped =
         rows
@@ -113,10 +122,10 @@ module Outputs =
             Map.add key inner accumulated)
           Map.empty
 
-      let suffixes = channels |> List.map (fun (_, suffix, _) -> suffix) |> List.distinct
+      let suffixes = channels |> List.map (fun channel -> channel.Suffix) |> List.distinct
       let rowCount = Map.count grouped
 
-      let promoted name =
+      let promoted column =
         if rowCount = 0 then
           None
         else
@@ -131,9 +140,10 @@ module Outputs =
 
           suffixes
           |> List.tryFind (fun suffix -> nullFraction suffix < 0.5)
-          |> Option.map (fun suffix -> name, suffix)
+          |> Option.map (fun suffix -> column, suffix)
 
-      let promotedColumns = [ promoted "quality"; promoted "evt_code"; promoted "evt_desc" ] |> List.choose id
+      let promotedColumns =
+        [ promoted "quality"; promoted "evt_code"; promoted "evt_desc" ] |> List.choose id
 
       let cells (nmi: string, tStart: DateTime, tEnd: DateTime) (inner: Map<string, LongRow>) =
         let values =
@@ -149,11 +159,11 @@ module Outputs =
 
         let promotedCells =
           promotedColumns
-          |> List.map (fun (name, suffix) ->
-            name,
+          |> List.map (fun (column, suffix) ->
+            column,
             match Map.tryFind suffix inner with
             | Some row ->
-              match name with
+              match column with
               | "quality" -> Cell.Text row.Quality
               | "evt_code" -> Cell.Text row.EventCode
               | _ -> Cell.Text row.EventDesc
@@ -190,7 +200,11 @@ module Outputs =
     File.WriteAllText(path, String.concat "\n" lines + "\n")
     path
 
-  let private dailyRows (nmi: string) (transactions: ChannelTransactions) (readings: ChannelReadings) : string list list =
+  let private dailyRows
+    (nmi: string)
+    (transactions: ChannelTransactions)
+    (readings: ChannelReadings)
+    : string list list =
     transactions
     |> Map.toList
     |> List.map fst
@@ -198,7 +212,7 @@ module Outputs =
       let channelReadings = readings |> Map.tryFind channel |> Option.defaultValue []
 
       let reads =
-        if channel.Length > 0 && Char.IsDigit channel.[0] then
+        if channel.Length > 0 && Char.IsDigit channel[0] then
           SplitDays.splitMultidayReads channelReadings
         else
           channelReadings
@@ -206,41 +220,48 @@ module Outputs =
       let summary =
         reads
         |> List.fold
-          (fun (accumulated: Map<string, float * string list * string * string>) (reading: Reading) ->
+          (fun (accumulated: Map<string, DaySummary>) (reading: Reading) ->
             let day = reading.TStart.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
 
-            let total, qualities, _, _ =
+            let previous =
               accumulated
               |> Map.tryFind day
-              |> Option.defaultValue (0.0, [], "", "")
+              |> Option.defaultValue
+                { Total = 0.0
+                  Qualities = []
+                  Uom = ""
+                  SerialNumber = "" }
 
             let qualities =
-              if List.contains reading.QualityMethod qualities then
-                qualities
+              if List.contains reading.QualityMethod previous.Qualities then
+                previous.Qualities
               else
-                qualities @ [ reading.QualityMethod ]
+                previous.Qualities @ [ reading.QualityMethod ]
 
             let updated =
-              total + defaultArg reading.ReadValue 0.0,
-              qualities,
-              reading.Uom,
-              reading.MeterSerialNumber
+              { Total = previous.Total + defaultArg reading.ReadValue 0.0
+                Qualities = qualities
+                Uom = reading.Uom
+                SerialNumber = reading.MeterSerialNumber }
 
             Map.add day updated accumulated)
           Map.empty
 
       summary
       |> Map.toList
-      |> List.map (fun (day, (total, qualities, uom, serialNumber)) ->
+      |> List.map (fun (day, summary) ->
         let quality =
-          if List.length qualities > 1 then "V" else String.concat "" qualities
+          match summary.Qualities with
+          | [] -> ""
+          | [ quality ] -> quality
+          | _ -> "V"
 
         [ nmi
-          serialNumber
+          summary.SerialNumber
           day
           channel
-          total.ToString(CultureInfo.InvariantCulture)
-          uom
+          summary.Total.ToString(CultureInfo.InvariantCulture)
+          summary.Uom
           quality ]))
 
   /// Write a transposed CSV for every NMI, returning the paths written.
@@ -264,7 +285,7 @@ module Outputs =
           |> Option.map (fun date -> date.ToString("yyyyMMdd", CultureInfo.InvariantCulture))
           |> Option.defaultValue ""
 
-        let path = Path.Combine(outputDir, sprintf "%s_%s_transposed.csv" nmi lastDate)
+        let path = Path.Combine(outputDir, $"{nmi}_{lastDate}_transposed.csv")
         Frame.writeCsv path nmiFrame
         path)
 
@@ -273,7 +294,7 @@ module Outputs =
     Directory.CreateDirectory outputDir |> ignore
 
     let stem = Path.GetFileNameWithoutExtension fileName
-    let path = Path.Combine(outputDir, sprintf "%s_daily_totals.csv" stem)
+    let path = Path.Combine(outputDir, $"{stem}_daily_totals.csv")
 
     let headings =
       [ "nmi"; "meter_sn"; "day"; "channel"; "day_total"; "uom"; "quality_method" ]
