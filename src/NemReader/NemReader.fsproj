@@ -29,6 +29,7 @@
     <Compile Include="SplitDays.fs" />
     <Compile Include="Frame.fs" />
     <Compile Include="Outputs.fs" />
+    <Compile Include="CommandLine.fs" />
   </ItemGroup>
 
   <ItemGroup>
