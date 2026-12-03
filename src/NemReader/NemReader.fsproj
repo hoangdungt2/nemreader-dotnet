@@ -11,7 +11,7 @@
 
   <PropertyGroup>
     <PackageId>NemReader</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>Jose Vu</Authors>
     <Description>F# library for reading AEMO NEM12 (interval) and NEM13 (accumulated) meter data files.</Description>
     <PackageTags>nem12;nem13;aemo;energy;metering;electricity;fsharp</PackageTags>
