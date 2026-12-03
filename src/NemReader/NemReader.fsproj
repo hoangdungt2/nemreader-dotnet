@@ -24,6 +24,8 @@
   <ItemGroup>
     <Compile Include="Domain.fs" />
     <Compile Include="Internal.fs" />
+    <Compile Include="Parsing.fs" />
+    <Compile Include="NemFile.fs" />
   </ItemGroup>
 
   <ItemGroup>
