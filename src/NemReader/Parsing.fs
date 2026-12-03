@@ -27,17 +27,17 @@ module Parsing =
     | None -> Error "NMI data details (200) row has fewer than 9 fields"
     | Some intervalText ->
       match Text.parseInt intervalText with
-      | None -> Error (sprintf "Invalid interval length '%s'" intervalText)
-      | Some intervalLength when intervalLength <= 0 -> Error (sprintf "Invalid interval length %d" intervalLength)
+      | None -> Error $"Invalid interval length '{intervalText}'"
+      | Some intervalLength when intervalLength <= 0 -> Error $"Invalid interval length {intervalLength}"
       | Some intervalLength ->
         Ok
-          { Nmi = row.[1]
-            NmiConfiguration = row.[2]
-            RegisterId = row.[3]
-            NmiSuffix = row.[4]
-            MdmDataStreamIdentifier = row.[5]
-            MeterSerialNumber = row.[6]
-            Uom = row.[7]
+          { Nmi = row[1]
+            NmiConfiguration = row[2]
+            RegisterId = row[3]
+            NmiSuffix = row[4]
+            MdmDataStreamIdentifier = row[5]
+            MeterSerialNumber = row[6]
+            Uom = row[7]
             IntervalLength = intervalLength
             NextScheduledReadDate = Text.tryItem 9 row |> Option.bind Text.parseDate }
 
@@ -46,31 +46,31 @@ module Parsing =
     if List.length row < 23 then
       Error "Basic meter data (250) row has fewer than 23 fields"
     else
-      match Text.parseFloat row.[8], Text.parseFloat row.[13], Text.parseFloat row.[18] with
+      match Text.parseFloat row[8], Text.parseFloat row[13], Text.parseFloat row[18] with
       | Some previousRegisterRead, Some currentRegisterRead, Some quantity ->
         Ok
-          { Nmi = row.[1]
-            NmiConfiguration = row.[2]
-            RegisterId = row.[3]
-            NmiSuffix = row.[4]
-            MdmDataStreamIdentifier = row.[5]
-            MeterSerialNumber = row.[6]
-            DirectionIndicator = row.[7]
+          { Nmi = row[1]
+            NmiConfiguration = row[2]
+            RegisterId = row[3]
+            NmiSuffix = row[4]
+            MdmDataStreamIdentifier = row[5]
+            MeterSerialNumber = row[6]
+            DirectionIndicator = row[7]
             PreviousRegisterRead = previousRegisterRead
-            PreviousRegisterReadDateTime = Text.parseDate row.[9]
-            PreviousQualityMethod = row.[10]
-            PreviousReasonCode = row.[11]
-            PreviousReasonDescription = row.[12]
+            PreviousRegisterReadDateTime = Text.parseDate row[9]
+            PreviousQualityMethod = row[10]
+            PreviousReasonCode = row[11]
+            PreviousReasonDescription = row[12]
             CurrentRegisterRead = currentRegisterRead
-            CurrentRegisterReadDateTime = Text.parseDate row.[14]
-            CurrentQualityMethod = row.[15]
-            CurrentReasonCode = row.[16]
-            CurrentReasonDescription = row.[17]
+            CurrentRegisterReadDateTime = Text.parseDate row[14]
+            CurrentQualityMethod = row[15]
+            CurrentReasonCode = row[16]
+            CurrentReasonDescription = row[17]
             Quantity = quantity
-            Uom = row.[19]
-            NextScheduledReadDate = Text.parseDate row.[20]
-            UpdateDateTime = Text.parseDate row.[21]
-            MsatsLoadDateTime = Text.parseDate row.[22] }
+            Uom = row[19]
+            NextScheduledReadDate = Text.parseDate row[20]
+            UpdateDateTime = Text.parseDate row[21]
+            MsatsLoadDateTime = Text.parseDate row[22] }
       | _ -> Error "Basic meter data (250) row has an invalid numeric field"
 
   /// Turn the interval values of a 300 row into readings.
@@ -109,27 +109,22 @@ module Parsing =
     (meterSerialNumber: string)
     : Result<IntervalRecord, string> =
     let expected = MinutesPerDay / intervalLength
+    let rowLength = List.length row
 
-    if List.length row < expected + 6 then
-      Error(
-        sprintf
-          "Unexpected number of values in 300 row: %d readings for %dmin intervals"
-          (List.length row - 6)
-          intervalLength
-      )
+    if rowLength < expected + 6 then
+      Error $"Unexpected number of values in 300 row: {rowLength - 6} readings for {intervalLength}min intervals"
     else
       let lastInterval = 2 + expected
-      let qualityMethod = row.[lastInterval]
+      let qualityMethod = row[lastInterval]
       let reasonCode = Text.tryItem (lastInterval + 1) row |> Option.defaultValue ""
       let reasonDescription = Text.tryItem (lastInterval + 2) row |> Option.defaultValue ""
       let updateDateTime = Text.tryItem (lastInterval + 3) row |> Option.bind Text.parseDate
       let msatsLoadDateTime = Text.tryItem (lastInterval + 4) row |> Option.bind Text.parseDate
 
-      match Text.parseDate row.[1] with
-      | None -> Error (sprintf "Invalid interval date '%s'" row.[1])
+      match Text.parseDate row[1] with
+      | None -> Error $"Invalid interval date '{row[1]}'"
       | Some intervalDate ->
-        let values =
-          row |> List.skip 2 |> List.take expected
+        let values = row |> List.skip 2 |> List.take expected
 
         Ok
           { IntervalDate = intervalDate
@@ -155,23 +150,23 @@ module Parsing =
     if List.length row < 6 then
       Error "Interval event (400) row has fewer than 6 fields"
     else
-      match Text.parseInt row.[1], Text.parseInt row.[2] with
+      match Text.parseInt row[1], Text.parseInt row[2] with
       | Some startInterval, Some endInterval ->
         let expected = MinutesPerDay / intervalLength
 
         if endInterval < startInterval then
-          Error(sprintf "End interval %d is earlier than start interval %d in 400 row." endInterval startInterval)
+          Error $"End interval {endInterval} is earlier than start interval {startInterval} in 400 row."
         elif startInterval <= 0 || startInterval > expected then
-          Error(sprintf "Invalid start interval %d in 400 row. Expecting %d intervals." startInterval expected)
+          Error $"Invalid start interval {startInterval} in 400 row. Expecting {expected} intervals."
         elif endInterval <= 0 || endInterval > expected then
-          Error(sprintf "Invalid end interval %d in 400 row. Expecting %d intervals." endInterval expected)
+          Error $"Invalid end interval {endInterval} in 400 row. Expecting {expected} intervals."
         else
           Ok
             { StartInterval = startInterval
               EndInterval = endInterval
-              QualityMethod = row.[3]
-              ReasonCode = row.[4]
-              ReasonDescription = row.[5] }
+              QualityMethod = row[3]
+              ReasonCode = row[4]
+              ReasonDescription = row[5] }
       | _ -> Error "Invalid start or end interval in 400 row"
 
   /// Business to business details record (500).
@@ -180,10 +175,10 @@ module Parsing =
       Error "B2B details (500) row has fewer than 5 fields"
     else
       Ok
-        { TransCode = row.[1]
-          RetServiceOrder = row.[2]
-          ReadDateTime = Text.parseDate row.[3]
-          IndexRead = row.[4] }
+        { TransCode = row[1]
+          RetServiceOrder = row[2]
+          ReadDateTime = Text.parseDate row[3]
+          IndexRead = row[4] }
 
   /// Business to business details record (550).
   let parse550Row (row: string list) : Result<B2BDetails13, string> =
@@ -191,10 +186,10 @@ module Parsing =
       Error "B2B details (550) row has fewer than 5 fields"
     else
       Ok
-        { PreviousTransCode = row.[1]
-          PreviousRetServiceOrder = row.[2]
-          CurrentTransCode = row.[3]
-          CurrentRetServiceOrder = row.[4] }
+        { PreviousTransCode = row[1]
+          PreviousRetServiceOrder = row[2]
+          CurrentTransCode = row[3]
+          CurrentRetServiceOrder = row[4] }
 
   /// Convert a NEM13 register read into an interval reading.
   let calculateManualReading (basic: BasicMeterData) : Result<Reading, string> =
@@ -294,7 +289,7 @@ module Parsing =
       | PendingManual reading -> Ok(PendingManual reading)
       | PendingInterval readings ->
         if event.EndInterval > List.length readings then
-          Error(sprintf "Event interval %d is outside the last 300 row" event.EndInterval)
+          Error $"Event interval {event.EndInterval} is outside the last 300 row"
         else
           Ok(
             PendingInterval(
@@ -307,19 +302,22 @@ module Parsing =
             )
           )
 
-    match state.Readings |> Map.tryFind context.Nmi |> Option.bind (Map.tryFind context.Suffix) with
+    let channel =
+      state.Readings
+      |> Map.tryFind context.Nmi
+      |> Option.bind (Map.tryFind context.Suffix)
+
+    match channel with
     | Some(head :: tail) ->
-      match update head with
-      | Ok patched ->
+      update head
+      |> Result.map (fun patched ->
         let channels =
           state.Readings
           |> Map.find context.Nmi
           |> Map.add context.Suffix (patched :: tail)
 
-        Ok
-          { state with
-              Readings = state.Readings |> Map.add context.Nmi channels }
-      | Error detail -> Error detail
+        { state with
+            Readings = state.Readings |> Map.add context.Nmi channels })
     | _ -> Error "400 row appears before any 300 row"
 
   let private finish (state: ParserState) =
@@ -340,20 +338,18 @@ module Parsing =
     { state with
         Warnings =
           state.Warnings
-          @ [ sprintf "Record indicator %d on line %d not supported and was skipped" indicator line ] }
+          @ [ $"Record indicator {indicator} on line {line} not supported and was skipped" ] }
 
   let private handleNem12Row (line: int) (row: string list) (state: ParserState) : Result<ParserState, string> =
     match Text.tryItem 0 row |> Option.bind Text.parseInt with
     | None -> Error "Record indicator is not a number"
     | Some 900 ->
       let warnings =
-        if List.isEmpty state.EndRecordLines then
-          state.Warnings
-        else
-          state.Warnings
-          @ [ sprintf
-                "Found multiple end of data (900) rows on lines %s"
-                (state.EndRecordLines @ [ line ] |> List.map string |> String.concat ", ") ]
+        match state.EndRecordLines with
+        | [] -> state.Warnings
+        | previous ->
+          let lines = previous @ [ line ] |> List.map string |> String.concat ", "
+          state.Warnings @ [ $"Found multiple end of data (900) rows on lines {lines}" ]
 
       Ok
         { state with
@@ -380,17 +376,13 @@ module Parsing =
         let expected = MinutesPerDay / context.IntervalLength
 
         if List.length row < expected + 2 then
+          let recordDate = Text.tryItem 1 row |> Option.defaultValue ""
+
           Ok
             { state with
                 Warnings =
                   state.Warnings
-                  @ [ sprintf
-                        "Skipping 300 record for %s %s %s on row %d. It does not have the expected %d intervals"
-                        context.Nmi
-                        context.Suffix
-                        (Text.tryItem 1 row |> Option.defaultValue "")
-                        line
-                        expected ] }
+                  @ [ $"Skipping 300 record for {context.Nmi} {context.Suffix} {recordDate} on row {line}. It does not have the expected {expected} intervals" ] }
         else
           match parse300Row row context.IntervalLength context.Uom context.MeterSerialNumber with
           | Error detail -> Error detail
@@ -451,11 +443,11 @@ module Parsing =
       match remaining with
       | [] ->
         let state =
-          if List.isEmpty state.EndRecordLines then
+          match state.EndRecordLines with
+          | [] ->
             { state with
                 Warnings = state.Warnings @ [ "Missing end of data (900) row." ] }
-          else
-            state
+          | _ -> state
 
         Ok(finish state)
       | row :: rest ->

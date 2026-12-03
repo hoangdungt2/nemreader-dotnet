@@ -139,9 +139,9 @@ module NemError =
   /// A short human readable description of the error.
   let describe error =
     match error with
-    | MissingHeader fileName -> sprintf "%s does not start with a header (100) row" fileName
-    | InvalidVersion version -> sprintf "Invalid NEM version %s" version
-    | InvalidRow (line, detail) -> sprintf "Unable to parse line %d: %s" line detail
+    | MissingHeader fileName -> $"{fileName} does not start with a header (100) row"
+    | InvalidVersion version -> $"Invalid NEM version {version}"
+    | InvalidRow (line, detail) -> $"Unable to parse line {line}: {detail}"
     | InvalidZip detail -> detail
     | IoError detail -> detail
 

@@ -17,7 +17,7 @@ module ReadOptions =
 module NemFile =
 
   let private stripBom (text: string) =
-    if text.Length > 0 && text.[0] = '\uFEFF' then text.Substring 1 else text
+    if text.Length > 0 && text[0] = '\uFEFF' then text.Substring 1 else text
 
   let private splitLines (text: string) =
     text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n')
@@ -47,16 +47,10 @@ module NemFile =
       match Parsing.parseHeaderRow fileName firstRow with
       | Error detail -> Error(InvalidRow(1, detail))
       | Ok header ->
-        if header.VersionHeader <> "NEM12" && header.VersionHeader <> "NEM13" then
-          Error(InvalidVersion header.VersionHeader)
-        else
-          let parsed =
-            if header.VersionHeader = "NEM12" then
-              Parsing.parseNem12Rows remaining
-            else
-              Parsing.parseNem13Rows remaining
-
-          parsed |> Result.map (assemble header)
+        match header.VersionHeader with
+        | "NEM12" -> Parsing.parseNem12Rows remaining |> Result.map (assemble header)
+        | "NEM13" -> Parsing.parseNem13Rows remaining |> Result.map (assemble header)
+        | other -> Error(InvalidVersion other)
     | _ ->
       if options.Strict then
         Error(MissingHeader fileName)
@@ -82,7 +76,7 @@ module NemFile =
 
   /// Parse a file from its raw bytes, detecting single entry zip archives.
   let readBytes (options: ReadOptions) (fileName: string) (bytes: byte[]) : Result<NemData, NemError> =
-    if bytes.Length >= 2 && bytes.[0] = 0x50uy && bytes.[1] = 0x4Buy then
+    if bytes.Length >= 2 && bytes[0] = 0x50uy && bytes[1] = 0x4Buy then
       try
         use stream = new MemoryStream(bytes)
         use archive = new ZipArchive(stream, ZipArchiveMode.Read)
