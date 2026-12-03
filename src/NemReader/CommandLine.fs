@@ -7,7 +7,8 @@ open System.Reflection
 /// Package version, taken from the assembly metadata.
 let version =
   let assemblyVersion = Assembly.GetExecutingAssembly().GetName().Version
-  sprintf "%d.%d.%d" assemblyVersion.Major assemblyVersion.Minor (max assemblyVersion.Build 0)
+  let build = max assemblyVersion.Build 0
+  $"{assemblyVersion.Major}.{assemblyVersion.Minor}.{build}"
 
 let private usage: string =
   String.concat
@@ -68,7 +69,7 @@ let run (output: TextWriter) (args: string list) : int =
 
   match positionals with
   | [] when Map.containsKey "version" options ->
-    output.WriteLine(sprintf "nemreader version: %s" version)
+    output.WriteLine $"nemreader version: {version}"
     0
   | [] when Map.containsKey "help" options || Map.containsKey "h" options ->
     output.WriteLine usage
@@ -86,7 +87,8 @@ let run (output: TextWriter) (args: string list) : int =
       output.WriteLine "The following NMI[suffix] exist in this file:"
 
       for nmi, suffixes in NemData.nmiChannels data do
-        output.WriteLine(sprintf "%s[%s]" nmi (String.concat "," suffixes))
+        let suffixList = String.concat "," suffixes
+        output.WriteLine $"{nmi}[{suffixList}]"
 
       0
   | "output-csv" :: fileName :: _ ->
@@ -103,7 +105,7 @@ let run (output: TextWriter) (args: string list) : int =
         output.WriteLine "No readings found in this file"
 
       for path in paths do
-        output.WriteLine(sprintf "Created %s" path)
+        output.WriteLine $"Created {path}"
 
       0
   | "output-csv-daily" :: fileName :: _ ->
@@ -114,9 +116,9 @@ let run (output: TextWriter) (args: string list) : int =
     | Ok data ->
       printWarnings data.Warnings
       let path = Outputs.saveDailyCsv outDir fileName data
-      output.WriteLine(sprintf "Created %s" path)
+      output.WriteLine $"Created {path}"
       0
   | command :: _ ->
-    output.WriteLine(sprintf "Unknown command: %s" command)
+    output.WriteLine $"Unknown command: {command}"
     output.WriteLine usage
     1
