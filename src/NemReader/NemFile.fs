@@ -84,13 +84,13 @@ module NemFile =
   let readBytes (options: ReadOptions) (fileName: string) (bytes: byte[]) : Result<NemData, NemError> =
     if bytes.Length >= 2 && bytes.[0] = 0x50uy && bytes.[1] = 0x4Buy then
       try
-        use stream = MemoryStream(bytes)
-        use archive = ZipArchive(stream, ZipArchiveMode.Read)
+        use stream = new MemoryStream(bytes)
+        use archive = new ZipArchive(stream, ZipArchiveMode.Read)
 
         match archive.Entries |> Seq.toList with
         | [ entry ] ->
           use entryStream = entry.Open()
-          use reader = StreamReader(entryStream, Encoding.UTF8)
+          use reader = new StreamReader(entryStream, Encoding.UTF8)
           readText options entry.FullName (reader.ReadToEnd())
         | _ -> Error(InvalidZip "Only zip files with one file are supported")
       with
@@ -101,7 +101,7 @@ module NemFile =
   /// Parse a file from an open stream.
   let readStream (options: ReadOptions) (fileName: string) (stream: Stream) : Result<NemData, NemError> =
     try
-      use buffer = MemoryStream()
+      use buffer = new MemoryStream()
       stream.CopyTo buffer
       readBytes options fileName (buffer.ToArray())
     with error -> Error(IoError error.Message)

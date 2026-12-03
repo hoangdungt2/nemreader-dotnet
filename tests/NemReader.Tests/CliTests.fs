@@ -6,7 +6,7 @@ open NemReader
 open NemReader.Tests.TestData
 
 let private run args =
-  use writer = StringWriter()
+  use writer = new StringWriter()
   let exitCode = CommandLine.run writer args
   exitCode, writer.ToString()
 

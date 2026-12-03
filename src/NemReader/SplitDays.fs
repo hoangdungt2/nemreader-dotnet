@@ -11,15 +11,18 @@ module SplitDays =
     (finish: DateTime)
     (value: float option)
     : (DateTime * DateTime * float option) list =
-    let totalSeconds = (finish - start).TotalSeconds
+    let duration = finish - start
+    let totalSeconds = duration.TotalSeconds
 
     let proportion (fromDate: DateTime) (toDate: DateTime) =
-      (toDate - fromDate).TotalSeconds / totalSeconds
+      let difference = toDate - fromDate
+      difference.TotalSeconds / totalSeconds
 
     let valueBetween fromDate toDate =
       value |> Option.map (fun reading -> reading * proportion fromDate toDate)
 
-    let nextDay = start.Date.AddDays 1.0
+    let startOfDay = start.Date
+    let nextDay = startOfDay.AddDays 1.0
 
     let rec loop (periodStart: DateTime) (accumulated: (DateTime * DateTime * float option) list) =
       if periodStart >= finish then
@@ -35,7 +38,8 @@ module SplitDays =
   let splitMultidayReads (readings: Reading list) : Reading list =
     readings
     |> List.collect (fun reading ->
-      let intervalSeconds = (reading.TEnd - reading.TStart).TotalSeconds
+      let duration = reading.TEnd - reading.TStart
+      let intervalSeconds = duration.TotalSeconds
       let intervalDays = intervalSeconds / 60.0 / 60.0 / 24.0
 
       if intervalDays <= 1.0 then
