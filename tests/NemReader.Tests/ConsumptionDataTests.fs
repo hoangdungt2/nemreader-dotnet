@@ -7,7 +7,7 @@ open NemReader.Tests.TestData
 [<Fact>]
 let ``Reads NEM13 consumption data`` () =
   let data = readStrict "unzipped/Example_NEM13_consumption_data.csv"
-  let readings = data.Readings.["VABC005890"].["11"]
+  let readings = data.Readings["VABC005890"]["11"]
   Assert.NotEmpty readings
 
   let runningTotals =

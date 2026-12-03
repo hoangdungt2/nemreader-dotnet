@@ -16,9 +16,9 @@ let ``Lists NMIs and channels in a file`` () =
   Assert.Contains("NDDD001888", nmis)
 
   let suffixes = items |> List.map snd
-  Assert.Contains("E1", suffixes.[0])
-  Assert.DoesNotContain("E1", suffixes.[1])
-  Assert.Contains("B1", suffixes.[1])
+  Assert.Contains("E1", suffixes[0])
+  Assert.DoesNotContain("E1", suffixes[1])
+  Assert.Contains("B1", suffixes[1])
 
 [<Fact>]
 let ``Writes a transposed CSV per NMI`` () =

@@ -6,7 +6,7 @@ open NemReader.Tests.TestData
 let private expectFailure (relative: string) =
   match tryRead relative with
   | Error _ -> ()
-  | Ok _ -> failwithf "Expected %s to fail to parse" relative
+  | Ok _ -> failwith $"Expected {relative} to fail to parse"
 
 [<Fact>]
 let ``Rejects 15 minute headers with 30 minute readings`` () =

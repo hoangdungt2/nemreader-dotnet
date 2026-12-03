@@ -19,7 +19,7 @@ let ``Skips incomplete interval rows`` () =
 [<Fact>]
 let ``Reads both channels from a Powercor file`` () =
   let data = readLoose "invalid/Example_NEM12_powercor.csv"
-  let readings = data.Readings.["VABD000163"]
+  let readings = data.Readings["VABD000163"]
   Assert.Equal(2, Map.count readings)
   Assert.True(readings.ContainsKey "E1")
   Assert.True(readings.ContainsKey "Q1")
@@ -27,16 +27,16 @@ let ``Reads both channels from a Powercor file`` () =
 [<Fact>]
 let ``Reads the interval values from a Powercor file`` () =
   let data = readLoose "invalid/Example_NEM12_powercor.csv"
-  let readings = data.Readings.["VABD000163"]
+  let readings = data.Readings["VABD000163"]
 
-  let e1 = readings.["E1"]
+  let e1 = readings["E1"]
   Assert.Equal(96, List.length e1)
-  Assert.Equal(1.11, e1.[10].ReadValue |> Option.get, 1)
+  Assert.Equal(1.11, e1[10].ReadValue |> Option.get, 1)
   Assert.Equal(3.33, (List.last e1).ReadValue |> Option.get, 1)
 
-  let q1 = readings.["Q1"]
+  let q1 = readings["Q1"]
   Assert.Equal(96, List.length q1)
-  Assert.Equal(2.22, q1.[10].ReadValue |> Option.get, 1)
+  Assert.Equal(2.22, q1[10].ReadValue |> Option.get, 1)
   Assert.Equal(4.44, (List.last q1).ReadValue |> Option.get, 1)
   Assert.Equal("A", (List.last q1).QualityMethod)
 

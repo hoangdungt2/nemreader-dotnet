@@ -27,7 +27,7 @@ let ``Loads files from a stream`` () =
 
       match NemFile.readStream { Strict = true } file stream with
       | Ok data -> Assert.Contains(data.Header.VersionHeader, [ "NEM12"; "NEM13" ])
-      | Error error -> failwithf "Failed to read %s: %s" name (NemError.describe error)
+      | Error error -> failwith $"Failed to read {name}: {NemError.describe error}"
 
 [<Fact>]
 let ``Parses all NEM12 examples`` () =

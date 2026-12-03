@@ -27,12 +27,12 @@ let path (relative: string) =
 let readStrict (relative: string) : NemData =
   match NemFile.readWith { Strict = true } (path relative) with
   | Ok data -> data
-  | Error error -> failwithf "Failed to read %s: %s" relative (NemError.describe error)
+  | Error error -> failwith $"Failed to read {relative}: {NemError.describe error}"
 
 let readLoose (relative: string) : NemData =
   match NemFile.read (path relative) with
   | Ok data -> data
-  | Error error -> failwithf "Failed to read %s: %s" relative (NemError.describe error)
+  | Error error -> failwith $"Failed to read {relative}: {NemError.describe error}"
 
 let tryRead (relative: string) =
   NemFile.read (path relative)
