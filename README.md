@@ -1,0 +1,164 @@
+# nemreader-dotnet
+
+An F# library for reading the Australian Energy Market Operator (AEMO) meter
+data file formats:
+
+- **NEM12** for interval data, such as smart meters
+- **NEM13** for accumulated data, such as older manually read meters
+
+This is a port of the Python [nem-reader](https://github.com/aguinane/nem-reader)
+library. The parsing rules and the example test files come from that project.
+The F# version keeps the same behaviour, and adds a functional API with
+immutable data and results instead of exceptions.
+
+The library has no dependencies beyond `FSharp.Core`.
+
+## Install
+
+```
+dotnet add package NemReader
+```
+
+## Reading a file
+
+`NemFile.read` accepts a path to a CSV file or a single entry zip archive. Zip
+archives are detected from their contents, so file names do not matter.
+
+```fsharp
+open System
+open NemReader
+
+let path = "examples/unzipped/Example_NEM12_actual_interval.csv"
+
+match NemFile.read path with
+| Ok data ->
+  printfn "%s file created %O" data.Header.VersionHeader data.Header.CreationDate
+
+  for nmi in NemData.nmis data do
+    printfn "%s has channels %s" nmi (String.concat ", " (NemData.channels nmi data))
+
+  for reading in data.Readings.["VABD000163"].["E1"] |> List.truncate 3 do
+    printfn "%O to %O: %A %s" reading.TStart reading.TEnd reading.ReadValue reading.Uom
+| Error error ->
+  printfn "Could not read %s: %s" path (NemError.describe error)
+```
+
+`NemData` holds the header, the readings (nested by NMI and channel) and the
+B2B transactions. Anything the parser could not use, such as a skipped record
+or a missing end of data row, is collected in `Warnings` rather than logged.
+
+Missing header rows and other quirks of real world files are tolerated by
+default. Use `NemFile.readWith { Strict = true }` to require a header row, and
+`NemFile.readStream` to read from an open stream.
+
+## Tables
+
+`Outputs.longFrame` returns one row per reading with `nmi`, `suffix`, `serno`,
+`t_start`, `t_end`, `value`, `quality`, `evt_code` and `evt_desc` columns.
+`Outputs.wideFrame` returns one row per interval with one column per channel,
+which is the shape you want for charting.
+
+```fsharp
+let options = { DataOptions.defaults with SetInterval = Some 30 }
+
+match Outputs.wideFrame options data with
+| Some frame ->
+  printfn "Columns: %s" (String.concat ", " frame.Columns)
+  printfn "Rows: %d" (Frame.count frame)
+
+  frame
+  |> Frame.filter (fun row -> Frame.cellText "nmi" row = Some "VABD000163")
+  |> Frame.sumColumn "E1"
+  |> printfn "Total E1: %f"
+| None ->
+  printfn "No readings in this file"
+```
+
+`SplitDays` splits readings that cover more than one day, and `SetInterval`
+resamples to a fixed number of minutes. Longer intervals are split evenly and
+shorter intervals are aggregated, with kWh values summed and everything else
+averaged.
+
+`Frame` is a small immutable table of named columns and rows of `Cell` values,
+with helpers to read columns, filter rows, rename or drop columns, and write
+CSV.
+
+## CSV output
+
+```fsharp
+Outputs.outputAsCsv "input.zip" "out" None
+|> Result.iter (List.iter (printfn "Created %s"))
+
+Outputs.outputAsDailyCsv "input.zip" "out"
+|> Result.iter (printfn "Created %s")
+```
+
+`outputAsCsv` writes one transposed CSV per NMI, and `outputAsDailyCsv` writes
+a daily totals file. Both take the input file and an output directory.
+
+## Command line
+
+The `src/NemReader.Cli` project is a small console front end.
+
+```
+nemreader list-nmis <file>
+nemreader output-csv <file> [--set-interval <minutes>] [--outdir <directory>]
+nemreader output-csv-daily <file> [--outdir <directory>]
+nemreader --version
+```
+
+Add `--verbose` to print parser warnings. From a clone:
+
+```
+dotnet run --project src/NemReader.Cli -- list-nmis "examples/unzipped/Example_NEM12_actual_interval.csv"
+```
+
+```
+The following NMI[suffix] exist in this file:
+VABD000163[E1,Q1]
+```
+
+## Differences from the Python original
+
+The file format handling and the test expectations are the same. The API is
+not, because F# leans on immutable records and results.
+
+- The `NEMFile` object is replaced by functions that return `NemData`.
+- Errors are returned as `Result<NemData, NemError>` instead of raised.
+- Parser messages are returned in `NemData.Warnings` instead of being logged;
+  `--verbose` prints them.
+- The polars data frames are replaced by the built in `Frame` type, so there is
+  no DataFrame dependency. The CSV outputs are written with a small built in
+  writer.
+- `Reading.ReadValue` is a `float option`, since a missing value is not the
+  same as zero. Quality methods are strings, empty when the file has none.
+- `read_nem_file(path, ignore_missing_header)` in the original passes its flag
+  into the parser's `strict` option, which does the opposite of its name. Here
+  the option is called `ReadOptions.Strict` and means what it says.
+- The original's daily CSV path for NEM13 channels passes the whole readings
+  map to the multi day splitter, which raises a `TypeError`. This version
+  splits each NEM13 channel's readings, and always flattens NEM13 readings even
+  when the end of data row is missing.
+- Aggregated readings take their unit from the group being averaged rather than
+  from the last reading in the file.
+- The `include_serno` option of the wide data frame is gone. The original
+  dropped the column during the pivot anyway, so it had no effect.
+
+## Development
+
+```
+dotnet build
+dotnet test
+```
+
+The test project uses xunit and the example files from the original repository.
+
+## Credits
+
+This library is a port of [nem-reader](https://github.com/aguinane/nem-reader)
+by Alex Guinman. The example files in `tests/NemReader.Tests/examples` come
+from that project.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The original copyright notice is kept in full.

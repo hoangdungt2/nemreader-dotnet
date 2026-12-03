@@ -9,6 +9,10 @@ Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "NemReader", "src\NemReader\
 EndProject
 Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "NemReader.Cli", "src\NemReader.Cli\NemReader.Cli.fsproj", "{07AA2740-866F-4758-8F54-75A5A8777E9C}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{F2A71F9B-5D33-465A-A702-920D77279786}") = "NemReader.Tests", "tests\NemReader.Tests\NemReader.Tests.fsproj", "{9FE9F172-97EC-464B-871A-F4CFD22A0691}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -43,6 +47,18 @@ Global
 		{07AA2740-866F-4758-8F54-75A5A8777E9C}.Release|x64.Build.0 = Release|Any CPU
 		{07AA2740-866F-4758-8F54-75A5A8777E9C}.Release|x86.ActiveCfg = Release|Any CPU
 		{07AA2740-866F-4758-8F54-75A5A8777E9C}.Release|x86.Build.0 = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|x64.Build.0 = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Debug|x86.Build.0 = Debug|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|x64.ActiveCfg = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|x64.Build.0 = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|x86.ActiveCfg = Release|Any CPU
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -50,5 +66,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{D17CF5FF-EE28-401A-A936-42F730B95C94} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{07AA2740-866F-4758-8F54-75A5A8777E9C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{9FE9F172-97EC-464B-871A-F4CFD22A0691} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
