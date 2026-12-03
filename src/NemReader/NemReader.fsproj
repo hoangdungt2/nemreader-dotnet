@@ -26,6 +26,9 @@
     <Compile Include="Internal.fs" />
     <Compile Include="Parsing.fs" />
     <Compile Include="NemFile.fs" />
+    <Compile Include="SplitDays.fs" />
+    <Compile Include="Frame.fs" />
+    <Compile Include="Outputs.fs" />
   </ItemGroup>
 
   <ItemGroup>
