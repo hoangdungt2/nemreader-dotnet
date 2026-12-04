@@ -2,17 +2,34 @@
   <header class="masthead">
     <h1>NemReader</h1>
     <p class="tagline">Look at NEM12 and NEM13 meter data without installing anything.</p>
-    <p class="privacy">Files are read on this device. Nothing is uploaded to a server.</p>
+    <p class="privacy">
+      We never upload your data. Your file is read, parsed and charted inside this
+      browser tab, there is no upload endpoint, no analytics on the contents, and
+      nothing is saved when you close the page.
+    </p>
   </header>
 
   <section id="drop-zone" class="drop-zone">
     <InputFile OnChange="OnFileSelected" accept=".csv,.txt,.zip" class="file-input" />
     <p class="hint">Drop a NEM12 or NEM13 file here, or choose one. CSV, TXT or ZIP, up to 50&nbsp;MB.</p>
+    <p class="hint">
+      No file to hand?
+      <button type="button" class="link-button" @onclick="LoadSample">Try a sample</button>
+      generated in this tab.
+    </p>
     @if (_fileName is not null)
     {
       <p class="file-name">@_fileName <span class="muted">(@FormatSize(_fileSize))</span></p>
     }
   </section>
+
+  @if (_sizeWarning is not null)
+  {
+    <div class="panel warning" role="status">
+      <strong>Large file.</strong>
+      <p>@_sizeWarning</p>
+    </div>
+  }
 
   @if (_error is not null)
   {
@@ -41,6 +58,11 @@
         <div><dt>Last reading</dt><dd>@_summary.LastReading</dd></div>
       </dl>
 
+      @if (_summary.HeaderAssumed)
+      {
+        <p class="muted note">No header (100) row in this file, NEM12 was assumed.</p>
+      }
+
       @if (_summary.Warnings.Length > 0)
       {
         <details class="warnings">
@@ -60,18 +82,64 @@
       <section class="panel">
         <div class="panel-head">
           <h2>Chart</h2>
-          <select @bind="_selected" @bind:after="OnChannelChanged" aria-label="Channel">
-            @foreach (var channel in _channels)
-            {
-              <option value="@channel.Key">@channel.Nmi @channel.ChannelSuffix (@channel.Uom)</option>
-            }
-          </select>
+          <div class="actions">
+            <select @bind="_selected" @bind:after="OnChannelChanged" aria-label="Channel">
+              @foreach (var channel in _channels)
+              {
+                <option value="@channel.Key">@channel.Nmi @channel.ChannelSuffix (@channel.Uom)</option>
+              }
+            </select>
+            <div class="toggle" role="group" aria-label="Chart view">
+              <button type="button"
+                      aria-pressed="@Aria(_view == View.Intervals)"
+                      @onclick="() => SetView(View.Intervals)">Intervals</button>
+              <button type="button"
+                      aria-pressed="@Aria(_view == View.DailyTotals)"
+                      @onclick="() => SetView(View.DailyTotals)">Daily totals</button>
+            </div>
+            <button type="button" class="button" @onclick="DownloadCsv">Download CSV</button>
+          </div>
         </div>
+
         <div id="chart" class="chart"></div>
+
         @if (_chartNote is not null)
         {
-          <p class="muted chart-note">@_chartNote</p>
+          <p class="muted chart-note">@_chartNote Times are NEM market time (AEST, no daylight saving).</p>
         }
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Readings preview</h2>
+          <span class="muted">@_previewNote</span>
+        </div>
+
+        <table class="readings">
+          <thead>
+            <tr>
+              <th>Start (NEM time)</th>
+              <th>End (NEM time)</th>
+              <th class="number">Value</th>
+              <th>Unit</th>
+              <th>Quality</th>
+              <th>Event</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var row in _preview)
+            {
+              <tr>
+                <td>@row.Start</td>
+                <td>@row.End</td>
+                <td class="number">@(row.Value.Length == 0 ? "-" : row.Value)</td>
+                <td>@row.Uom</td>
+                <td>@row.Quality</td>
+                <td>@(row.Event.Length == 0 ? "-" : row.Event)</td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </section>
     }
 
@@ -81,7 +149,7 @@
         <h2>Channels</h2>
         <table class="channels">
           <thead>
-            <tr><th>NMI</th><th>Channel</th><th>Intervals</th><th>Readings</th><th>Missing</th><th>Range</th></tr>
+            <tr><th>NMI</th><th>Channel</th><th>Intervals</th><th>Readings</th><th>Missing</th><th>Range (NEM time)</th></tr>
           </thead>
           <tbody>
             @foreach (var channel in _summary.Channels)
@@ -104,7 +172,7 @@
   <footer class="footer">
     <p>
       Parsed with the <a href="https://www.nuget.org/packages/NemReader">NemReader</a> library.
-      Times are NEM market time, as recorded in the file.
+      Everything runs on this device.
     </p>
   </footer>
 </div>
