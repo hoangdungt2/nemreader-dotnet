@@ -1,26 +1,54 @@
-:root {
-  color-scheme: light dark;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
   --ink: #0f172a;
   --muted: #55657a;
   --line: #d7dee8;
   --panel: #ffffff;
   --page: #f8fafc;
   --accent: #1d4ed8;
+  --accent-ink: #ffffff;
   --warning: #b45309;
   --danger: #b91c1c;
+
+  /* Chart tokens are read by nemreader-charts.js so the page and the canvas
+     always use the same colours. */
+  --chart-line: #1d4ed8;
+  --chart-bar: #1d4ed8;
+  --chart-bar-fill: #60a5fa;
+  --chart-warn: #b45309;
+  --chart-warn-fill: #f59e0b;
+  --chart-axis: #334155;
+  --chart-grid: #d5deea;
+  --chart-ticks: #94a3b8;
+  --chart-cursor: #475569;
+  --chart-select: rgba(29, 78, 216, 0.12);
+  --chart-gap: #b45309;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ink: #e2e8f0;
-    --muted: #a3b1c2;
-    --line: #2a3950;
-    --panel: #0f172a;
-    --page: #020617;
-    --accent: #7dd3fc;
-    --warning: #fbbf24;
-    --danger: #fca5a5;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e2e8f0;
+  --muted: #a3b1c2;
+  --line: #2a3950;
+  --panel: #0f172a;
+  --page: #020617;
+  --accent: #7dd3fc;
+  --accent-ink: #020617;
+  --warning: #fbbf24;
+  --danger: #fca5a5;
+
+  --chart-line: #7dd3fc;
+  --chart-bar: #60a5fa;
+  --chart-bar-fill: #2563eb;
+  --chart-warn: #fbbf24;
+  --chart-warn-fill: #b45309;
+  --chart-axis: #e2e8f0;
+  --chart-grid: #334155;
+  --chart-ticks: #64748b;
+  --chart-cursor: #94a3b8;
+  --chart-select: rgba(125, 211, 252, 0.18);
+  --chart-gap: #fbbf24;
 }
 
 * {
@@ -62,14 +90,81 @@ body {
   border: 0;
 }
 
-.masthead h1 {
+.masthead-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.brand h1 {
   margin: 0;
   font-size: 1.9rem;
   letter-spacing: -0.02em;
 }
 
+.byline {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.byline a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.byline a:hover {
+  color: var(--ink);
+}
+
+/* Three buttons with aria-pressed, so the current choice is announced. */
+.theme-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.theme-switch button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.theme-switch button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.theme-switch button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.theme-switch button + button {
+  border-left: 1px solid var(--line);
+}
+
+.theme-switch button:hover {
+  color: var(--accent);
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
 .tagline {
-  margin: 0.25rem 0 0;
+  margin: 0.75rem 0 0;
   font-size: 1.05rem;
 }
 
@@ -280,6 +375,31 @@ select {
   overflow: hidden;
 }
 
+/* uPlot draws the axes and series on canvas, but the legend and the cursor
+   guides are DOM, so they follow the theme from here. */
+.chart .u-legend {
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.chart .u-legend .u-value {
+  color: var(--ink);
+}
+
+.chart .u-hz .u-cursor-x,
+.chart .u-vt .u-cursor-y {
+  border-right-color: var(--chart-cursor);
+}
+
+.chart .u-hz .u-cursor-y,
+.chart .u-vt .u-cursor-x {
+  border-bottom-color: var(--chart-cursor);
+}
+
+.chart .u-select {
+  background: var(--chart-select);
+}
+
 .chart-summary {
   margin: 0.75rem 0 0;
   font-size: 0.9rem;
@@ -396,12 +516,36 @@ table.readings .number {
 
 .footer {
   margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.85rem;
 }
 
+.footer p {
+  margin: 0.5rem 0 0;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .footer a {
   color: var(--accent);
+}
+
+.footer-links a {
+  display: inline-block;
+  padding: 0.15rem 0;
+}
+
+.footer a:hover {
+  color: var(--ink);
 }
 
 .loading {
@@ -429,6 +573,20 @@ table.readings .number {
 
 #blazor-error-ui a {
   margin-left: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .masthead-top {
+    gap: 0.75rem;
+  }
+
+  .theme-switch {
+    width: 100%;
+  }
+
+  .theme-switch button {
+    flex: 1 1 auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

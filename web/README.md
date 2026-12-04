@@ -3,7 +3,8 @@
 A Blazor WebAssembly front end for the NemReader library. Drop a NEM12 or
 NEM13 file on the page (or try the generated sample) and see what is in it:
 a summary, the channels, an interval chart, daily totals, a CSV export and a
-readings preview.
+readings preview. The header links to josevu.com, and the footer links to the
+library on GitHub and NuGet.
 
 Everything runs in the browser: the file is read with `NemFile.readBytes` from
 memory, and the page makes no network requests once it has loaded. Static
@@ -64,8 +65,15 @@ locale does not affect parsing. The library parses with
   interval starts.
 - Keeps the layout usable on a phone: tables scroll inside their own region,
   the chart is sized to its container, and the summary folds into two columns.
-- Describes the chart in text for assistive technology, uses colours that work
-  in light and dark mode, and keeps controls at least 44px tall.
+- Offers System, Light and Dark in the header. The choice is applied by an
+  inline script before the first paint, follows `prefers-color-scheme` while
+  System is selected, and redraws the chart axes, grid, series, bars, legend,
+  gap markers and cursor when it changes.
+- Stores the theme name and nothing else in `localStorage`. The file itself is
+  never written to storage, and the privacy note says so.
+- Describes the chart in text for assistive technology, holds text to at least
+  4.5:1 and chart lines to at least 3:1 in both themes, and keeps controls at
+  least 44px tall.
 - Explains failures: unsupported files, zips without a CSV, and files that are
   not NEM12 or NEM13 get a next step, with the parser message in a details
   line. Empty files and files without channels say "No meter readings found"
@@ -112,10 +120,14 @@ tens of megabytes for a parser that spends its time on strings, not arithmetic.
 ## Tests
 
 `web/tests/smoke.mjs` serves the published site (or a live one), loads it in
-headless Chromium, and runs 43 checks: the sample, the picker, drag and drop,
+headless Chromium, and runs 123 checks: the sample, the picker, drag and drop,
 the collapsed preview, both CSV downloads and both chart views, the incomplete
-day marker, the empty file and non-NEM states, the privacy wording, no sideways
-scrolling at 390px, and that no network request happens while a file is parsed.
+day marker, the empty file and non-NEM states, no sideways scrolling at 390px,
+and that no network request happens while a file is parsed. It also covers the
+theme switch (System follows an emulated `prefers-color-scheme`, the choice
+survives a reload, the inline script applies it before the app boots), the
+chart colours and cursor in both themes, the contrast of the theme tokens, the
+footer and metadata links, and that the only stored key is the theme.
 
 ```
 cd web/tests
@@ -165,12 +177,15 @@ web/
   NemReader.Web/          Blazor WebAssembly app
     Home.razor            the page
     Home.razor.cs         file reading, parse, view models, chart data, CSV
-    wwwroot/js/           uPlot 1.6.32, chart wrapper, file drop, download
+    wwwroot/js/           uPlot 1.6.32, chart wrapper, theme, drop, download
   tests/                  headless browser smoke test
 ```
 
 ## Notes
 
+- The theme choice lives in `localStorage` under `nemreader-theme`; it is the
+  only key the page writes. `index.html` reads it before the first paint, and
+  `js/theme.js` keeps the system preference in sync while System is selected.
 - NEM files are dated in market time (AEST, no daylight saving). Timestamps are
   passed to the chart as seconds since the epoch with the wall clock preserved,
   so the axis shows the time in the file rather than the time on the reader's

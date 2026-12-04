@@ -1,12 +1,55 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light" data-theme-preference="system">
 
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Read NEM12 and NEM13 meter data files in the browser. Nothing is uploaded." />
-  <title>NemReader - NEM12 and NEM13 viewer</title>
+  <meta name="description" content="Read NEM12 and NEM13 meter data files in your browser. Your file is never uploaded, and the only thing saved is your theme choice. Built by Jose Vu." />
+  <meta name="author" content="Jose Vu" />
+  <title>NemReader - NEM12 and NEM13 meter data viewer by Jose Vu</title>
   <base href="/" />
+
+  <meta property="og:title" content="NemReader - NEM12 and NEM13 meter data viewer" />
+  <meta property="og:description" content="Read NEM12 and NEM13 meter data files in your browser. Your file is never uploaded, and the only thing saved is your theme choice. Built by Jose Vu." />
+  <meta property="og:url" content="https://nemreader.josevu.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="NemReader by Jose Vu" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="NemReader - NEM12 and NEM13 meter data viewer" />
+  <meta name="twitter:description" content="Read NEM12 and NEM13 meter data files in your browser. Built by Jose Vu." />
+  <meta name="theme-color" content="#f8fafc" id="theme-color" />
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+  <script>
+    // Apply the saved theme, or the operating system setting, before the first
+    // paint. This is the only thing the page keeps in localStorage.
+    (() => {
+      const key = "nemreader-theme";
+      const choices = ["system", "light", "dark"];
+      let preference = "system";
+
+      try {
+        const saved = window.localStorage.getItem(key);
+        if (choices.includes(saved)) {
+          preference = saved;
+        }
+      } catch {
+        // Storage can be blocked; fall back to the system setting.
+      }
+
+      const dark = preference === "dark"
+        || (preference === "system" && Boolean(window.matchMedia) && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const root = document.documentElement;
+
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.themePreference = preference;
+      root.style.colorScheme = dark ? "dark" : "light";
+    })();
+  </script>
+
   <link rel="preload" id="webassembly" />
   <link rel="stylesheet" href="js/uplot.min.css" />
   <link rel="stylesheet" href="css/app.css" />

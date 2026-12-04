@@ -1,10 +1,33 @@
 <div class="page" aria-busy="@Aria(_busy)">
   <header class="masthead">
-    <h1>NemReader</h1>
+    <div class="masthead-top">
+      <div class="brand">
+        <h1>NemReader</h1>
+        <p class="byline">by <a href="https://josevu.com/" target="_blank" rel="noopener noreferrer">Jose Vu</a></p>
+      </div>
+
+      <div class="theme-switch" role="group" aria-label="Colour theme" aria-describedby="theme-note">
+        <button id="theme-system"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.System)"
+                @onclick="() => SetTheme(ThemeChoice.System)">System</button>
+        <button id="theme-light"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.Light)"
+                @onclick="() => SetTheme(ThemeChoice.Light)">Light</button>
+        <button id="theme-dark"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.Dark)"
+                @onclick="() => SetTheme(ThemeChoice.Dark)">Dark</button>
+      </div>
+    </div>
+
+    <p id="theme-note" class="visually-hidden">System follows your device colour setting.</p>
     <p class="tagline">Look at NEM12 and NEM13 meter data without installing anything.</p>
     <p class="privacy">
       Your file is processed in this browser and is not uploaded. Downloads you
-      choose to save stay on your device.
+      choose to save stay on your device. The only thing this page stores is your
+      theme choice.
     </p>
   </header>
 
@@ -250,9 +273,19 @@
   }
 
   <footer class="footer">
+    <nav aria-label="About NemReader">
+      <ul class="footer-links">
+        <li><a href="https://josevu.com/" target="_blank" rel="noopener noreferrer">josevu.com</a></li>
+        <li><a href="https://josevu.com/posts/nemreader_dotnet/" target="_blank" rel="noopener noreferrer">The NemReader story</a></li>
+        <li><a href="https://github.com/hoangdungt2/nemreader-dotnet" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+        <li><a href="https://www.nuget.org/packages/NemReader" target="_blank" rel="noopener noreferrer">NemReader on NuGet</a></li>
+      </ul>
+    </nav>
+
     <p>
-      Parsed with the <a href="https://www.nuget.org/packages/NemReader">NemReader</a> library.
-      Everything runs on this device.
+      Built with the open-source
+      <a href="https://www.nuget.org/packages/NemReader" target="_blank" rel="noopener noreferrer">NemReader .NET library</a>.
+      Everything runs on your device.
     </p>
   </footer>
 </div>

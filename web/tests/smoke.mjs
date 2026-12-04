@@ -32,6 +32,10 @@ sample ??= fileURLToPath(
   new URL("../../tests/NemReader.Tests/examples/unzipped/Example_NEM12_actual_interval.csv", import.meta.url)
 );
 
+const themeKey = "nemreader-theme";
+const privacyText =
+  "Your file is processed in this browser and is not uploaded. Downloads you choose to save stay on your device. The only thing this page stores is your theme choice.";
+
 const failures = [];
 
 function check(condition, message) {
@@ -58,16 +62,156 @@ function buildLargeFile(bytes) {
   return text;
 }
 
+// WCAG relative luminance, so the theme tokens can be held to 4.5:1 for text and
+// 3:1 for graphical objects.
+function toRgb(hex) {
+  const value = (hex ?? "").trim().replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(value)) {
+    return null;
+  }
+
+  return [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16));
+}
+
+function luminance(rgb) {
+  const [red, green, blue] = rgb.map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first, second) {
+  const a = toRgb(first);
+  const b = toRgb(second);
+
+  if (!a || !b) {
+    return 0;
+  }
+
+  const [lighter, darker] = [luminance(a), luminance(b)].sort((left, right) => right - left);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 async function loadSample(page) {
   await page.click("button:has-text('Try a sample')");
   await page.waitForSelector("text=SAMPLE0001", { timeout: 180000 });
   await page.waitForSelector("#chart canvas", { timeout: 180000 });
 }
 
+async function waitForModules(page) {
+  // The page imports its JavaScript modules after the first render. Wait for
+  // those one-off requests before measuring anything about parsing.
+  await page.waitForFunction(
+    () => {
+      const names = performance.getEntriesByType("resource").map((entry) => entry.name);
+      return names.some((name) => name.includes("/js/file-drop.js")) && names.some((name) => name.includes("/js/nemreader-charts.js"));
+    },
+    { timeout: 60000 }
+  );
+  await page.waitForTimeout(300);
+}
+
+const canvasSelector = "#chart canvas";
+
+async function canvasImage(page) {
+  return page.evaluate((selector) => {
+    const canvas = document.querySelector(selector);
+    return canvas ? canvas.toDataURL() : "";
+  }, canvasSelector);
+}
+
+// The colours actually painted on the chart canvas, most common first.
+async function canvasColours(page) {
+  return page.evaluate((selector) => {
+    const canvas = document.querySelector(selector);
+
+    if (!canvas) {
+      return [];
+    }
+
+    const context = canvas.getContext("2d");
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    const counts = new Map();
+
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] === 0) {
+        continue;
+      }
+
+      const hex = ((data[index] << 16) | (data[index + 1] << 8) | data[index + 2])
+        .toString(16)
+        .padStart(6, "0");
+      counts.set(hex, (counts.get(hex) ?? 0) + 1);
+    }
+
+    return [...counts.entries()]
+      .sort((left, right) => right[1] - left[1])
+      .slice(0, 60)
+      .map(([hex]) => `#${hex}`);
+  }, canvasSelector);
+}
+
+// The cursor guide and the drag selection are DOM elements styled by CSS.
+async function chartChrome(page) {
+  return page.evaluate(() => {
+    const cursor = document.querySelector("#chart .u-cursor-x");
+    const select = document.querySelector("#chart .u-select");
+
+    return {
+      cursor: cursor ? getComputedStyle(cursor).borderRightColor : "",
+      select: select ? getComputedStyle(select).backgroundColor : ""
+    };
+  });
+}
+
+async function themeTokens(page, label) {
+  const tokens = await page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    const names = [
+      "--ink",
+      "--muted",
+      "--panel",
+      "--page",
+      "--accent",
+      "--chart-line",
+      "--chart-axis",
+      "--chart-warn",
+      "--chart-gap"
+    ];
+
+    return Object.fromEntries(names.map((name) => [name, style.getPropertyValue(name).trim()]));
+  });
+
+  const text = (name) => contrast(tokens[name], tokens[name === "--ink" ? "--panel" : "--page"]);
+
+  check(text("--ink") >= 4.5, `${label}: body text is at least 4.5:1 (${text("--ink").toFixed(2)})`);
+  check(text("--muted") >= 4.5, `${label}: muted text is at least 4.5:1 (${text("--muted").toFixed(2)})`);
+  check(text("--accent") >= 4.5, `${label}: links are at least 4.5:1 (${text("--accent").toFixed(2)})`);
+  check(
+    contrast(tokens["--chart-axis"], tokens["--panel"]) >= 4.5,
+    `${label}: chart axis labels are at least 4.5:1 (${contrast(tokens["--chart-axis"], tokens["--panel"]).toFixed(2)})`
+  );
+  check(
+    contrast(tokens["--chart-line"], tokens["--panel"]) >= 3,
+    `${label}: the chart line is clearly visible (${contrast(tokens["--chart-line"], tokens["--panel"]).toFixed(2)})`
+  );
+  check(
+    contrast(tokens["--chart-warn"], tokens["--panel"]) >= 3,
+    `${label}: the incomplete day colour is clearly visible (${contrast(tokens["--chart-warn"], tokens["--panel"]).toFixed(2)})`
+  );
+  check(
+    contrast(tokens["--chart-gap"], tokens["--panel"]) >= 3,
+    `${label}: the gap marker is clearly visible (${contrast(tokens["--chart-gap"], tokens["--panel"]).toFixed(2)})`
+  );
+}
+
 const server = url ? null : await startServer(publishDir);
 const baseUrl = url ?? server.url;
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1100, height: 1000 } });
+const context = await browser.newContext({ viewport: { width: 1100, height: 1000 }, colorScheme: "light" });
+const page = await context.newPage();
 
 const errors = [];
 const requests = [];
@@ -85,26 +229,173 @@ try {
   await page.goto(baseUrl, { waitUntil: "load" });
   await page.waitForSelector("#drop-zone", { timeout: 180000 });
   await page.waitForLoadState("networkidle");
-
-  // The page imports its JavaScript modules after the first render. Wait for
-  // those one-off requests before measuring anything about parsing.
-  await page.waitForFunction(
-    () => {
-      const names = performance.getEntriesByType("resource").map((entry) => entry.name);
-      return names.some((name) => name.includes("/js/file-drop.js")) && names.some((name) => name.includes("/js/nemreader-charts.js"));
-    },
-    { timeout: 60000 }
-  );
-  await page.waitForTimeout(300);
+  await waitForModules(page);
 
   check(true, "the app boots and renders the drop zone");
 
   const privacy = (await page.textContent(".privacy")).replace(/\s+/g, " ").trim();
-  check(
-    privacy === "Your file is processed in this browser and is not uploaded. Downloads you choose to save stay on your device.",
-    `the privacy note uses the agreed wording (${privacy})`
+  check(privacy === privacyText, `the privacy note is honest about the theme choice (${privacy})`);
+  check(!/nothing is saved|no data is stored|secure/i.test(privacy), "the privacy note makes no extra claims");
+
+  // Branding and metadata.
+  check((await page.title()).includes("Jose Vu"), `the title credits Jose Vu (${await page.title()})`);
+  check(/NEM12/.test(await page.getAttribute('meta[name="description"]', "content")), "the description mentions NEM12");
+  check((await page.getAttribute('meta[name="author"]', "content")) === "Jose Vu", "the author meta names Jose Vu");
+  check(/NemReader/.test(await page.getAttribute('meta[property="og:title"]', "content")), "og:title names NemReader");
+  check((await page.getAttribute('meta[property="og:description"]', "content")).length > 40, "og:description is set");
+  check((await page.getAttribute('meta[property="og:url"]', "content")) === "https://nemreader.josevu.com/", "og:url is the canonical site");
+  check((await page.getAttribute('meta[property="og:type"]', "content")) === "website", "og:type is website");
+  check(/NemReader/.test(await page.getAttribute('meta[property="og:site_name"]', "content")), "og:site_name is set");
+  check((await page.getAttribute('meta[name="twitter:card"]', "content")) === "summary", "twitter:card is a summary");
+
+  const byline = (await page.textContent(".byline")).replace(/\s+/g, " ").trim();
+  check(byline === "by Jose Vu", `the header credits Jose Vu (${byline})`);
+
+  const links = await page.evaluate(() =>
+    [...document.querySelectorAll("a[href]")].map((anchor) => ({
+      href: anchor.href,
+      target: anchor.getAttribute("target"),
+      rel: anchor.getAttribute("rel")
+    }))
   );
-  check(!/secure|nothing is saved/i.test(privacy), "the privacy note makes no extra claims");
+  const external = links.filter((link) => link.href.startsWith("http"));
+  const expectedLinks = [
+    "https://josevu.com/",
+    "https://josevu.com/posts/nemreader_dotnet/",
+    "https://github.com/hoangdungt2/nemreader-dotnet",
+    "https://www.nuget.org/packages/NemReader"
+  ];
+
+  for (const href of expectedLinks) {
+    check(external.some((link) => link.href === href), `the page links to ${href}`);
+  }
+
+  check(external.every((link) => !link.href.includes("?")), "the external links carry no query parameters");
+  check(
+    external.filter((link) => link.target === "_blank").every((link) => /\bnoopener\b/.test(link.rel ?? "")),
+    "links that open a new tab use rel=noopener"
+  );
+
+  const footer = (await page.textContent(".footer")).replace(/\s+/g, " ").trim();
+  check(/Built with the open-source NemReader \.NET library\./.test(footer), `the footer credits the library (${footer})`);
+  check(!/linkedin/i.test(await page.content()), "there is no LinkedIn link anywhere");
+
+  check((await page.getAttribute('link[rel="icon"][type="image/svg+xml"]', "href")) === "favicon.svg", "the SVG favicon is linked");
+  check((await page.getAttribute('link[rel="icon"][sizes="32x32"]', "href")) === "favicon-32.png", "the PNG favicon fallback is linked");
+  const svgIcon = await page.request.get(new URL("favicon.svg", baseUrl).toString());
+  check(svgIcon.status() === 200, `the SVG favicon is served (${svgIcon.status()})`);
+  const pngIcon = await page.request.get(new URL("favicon-32.png", baseUrl).toString());
+  check(pngIcon.status() === 200, `the PNG favicon is served (${pngIcon.status()})`);
+
+  // Theme switch: System is the default and follows the emulated OS setting.
+  check((await page.getAttribute("html", "data-theme")) === "light", "a light OS setting starts in the light theme");
+  check((await page.getAttribute("html", "data-theme-preference")) === "system", "System is the default preference");
+  check((await page.getAttribute(".theme-switch", "role")) === "group", "the theme switch is a group");
+  check((await page.getAttribute(".theme-switch", "aria-label")) === "Colour theme", "the theme group has an accessible name");
+  check(
+    (await page.getAttribute(".theme-switch", "aria-describedby")) === "theme-note",
+    "the theme group is described by its note"
+  );
+  check(
+    (await page.textContent("#theme-note")).trim() === "System follows your device colour setting.",
+    "the System note is available to assistive technology"
+  );
+
+  const themeButtons = await page.evaluate(() =>
+    [...document.querySelectorAll(".theme-switch button")].map((button) => {
+      const box = button.getBoundingClientRect();
+      return {
+        id: button.id,
+        label: button.textContent.trim(),
+        pressed: button.getAttribute("aria-pressed"),
+        width: box.width,
+        height: box.height
+      };
+    })
+  );
+
+  check(
+    themeButtons.map((button) => button.label).join("|") === "System|Light|Dark",
+    "the theme switch offers System, Light and Dark"
+  );
+  check(
+    themeButtons.every((button) => button.height >= 44 && button.width >= 44),
+    `every theme button is at least 44px (${themeButtons.map((button) => `${button.height.toFixed(0)}x${button.width.toFixed(0)}`).join(", ")})`
+  );
+  check(
+    themeButtons.filter((button) => button.pressed === "true").length === 1 && themeButtons[0].pressed === "true",
+    "only System is pressed by default"
+  );
+
+  await page.evaluate(() => document.activeElement?.blur());
+  let focused = "";
+
+  for (let index = 0; index < 8 && focused !== "theme-system"; index++) {
+    await page.keyboard.press("Tab");
+    focused = await page.evaluate(() => document.activeElement?.id ?? "");
+  }
+
+  const outline = await page.evaluate(() => {
+    const style = getComputedStyle(document.activeElement);
+    return { width: parseFloat(style.outlineWidth), style: style.outlineStyle, offset: style.outlineOffset };
+  });
+
+  check(focused === "theme-system", "the theme switch is reachable with the keyboard");
+  check(
+    outline.style !== "none" && outline.width >= 2,
+    `the focused theme button has a visible outline (${outline.style} ${outline.width}px, offset ${outline.offset})`
+  );
+
+  await page.click("#theme-dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  check((await page.getAttribute("html", "data-theme")) === "dark", "choosing Dark changes data-theme");
+  check((await page.getAttribute("#theme-dark", "aria-pressed")) === "true", "Dark is pressed after choosing it");
+  check((await page.getAttribute("#theme-system", "aria-pressed")) === "false", "System is released after choosing Dark");
+  check((await page.getAttribute("meta#theme-color", "content")) === "#020617", "the browser chrome colour follows the theme");
+
+  let storage = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+  check(storage[themeKey] === "dark", `the theme choice is saved (${themeKey}=${storage[themeKey]})`);
+  check(Object.keys(storage).join("|") === themeKey, `only the theme key is stored (${Object.keys(storage).join(", ")})`);
+
+  await page.reload({ waitUntil: "load" });
+  await page.waitForSelector("#drop-zone", { timeout: 180000 });
+  await waitForModules(page);
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  check(true, "the saved theme survives a reload");
+  check((await page.getAttribute("#theme-dark", "aria-pressed")) === "true", "the saved choice is still pressed after a reload");
+
+  // The inline script in index.html runs before the app bundle, so there is no
+  // flash of the wrong theme.
+  const early = await context.newPage({ colorScheme: "light" });
+  await early.route("**/_framework/**", (route) => route.abort());
+  await early.goto(baseUrl, { waitUntil: "domcontentloaded" });
+  const earlyState = await early.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    preference: document.documentElement.dataset.themePreference,
+    blazor: typeof window.Blazor
+  }));
+  check(
+    earlyState.theme === "dark" && earlyState.preference === "dark",
+    `the inline head script applies the saved theme before the app boots (${earlyState.theme}/${earlyState.preference})`
+  );
+  check(earlyState.blazor === "undefined", "the theme does not wait for the Blazor bundle");
+  await early.close();
+
+  // System follows the operating system, in both directions.
+  await page.click("#theme-system");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  check(true, "System keeps a light OS setting light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  check(true, "System follows an OS switch to dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  check(true, "System follows an OS switch back to light");
+  storage = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+  check(storage[themeKey] === "system", "choosing System is saved as a preference");
+
+  await page.click("#theme-light");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
 
   const fileLabel = await page.textContent("label[for='file-input']");
   check(/meter data file/i.test(fileLabel), "the file input has a visible label");
@@ -125,10 +416,56 @@ try {
   const requestsAfterParse = requests.slice(requestsBeforeParse);
   check(requestsAfterParse.length === 0, `the sample is parsed without network requests (${requestsAfterParse.join(", ") || "none"})`);
 
+  storage = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
+  check(Object.keys(storage).join("|") === themeKey, `parsing stores nothing but the theme (${Object.keys(storage).join(", ") || "nothing"})`);
+  check(["system", "light", "dark"].includes(storage[themeKey]), "the stored value is a theme name");
+  check(!JSON.stringify(storage).includes("SAMPLE"), "no file data is stored");
+
   const chartAria = await page.getAttribute("#chart", "aria-label");
   check(/Showing 1,440 interval readings/.test(chartAria), "the chart carries a text summary for assistive technology");
   check(/minimum/i.test(chartAria) && /maximum/i.test(chartAria), "the chart summary includes the value range");
   check(/interval starts/i.test(await page.textContent(".chart-note")), "the chart explains that points are interval starts");
+
+  // The chart redraws with the colours of the active theme, including a system
+  // scheme change while System is selected.
+  await themeTokens(page, "light");
+  const lightImage = await canvasImage(page);
+  let colours = await canvasColours(page);
+  check(colours.includes("#1d4ed8"), `the light chart draws the series line in the light colour (${colours.slice(0, 5).join(", ")})`);
+  check(colours.includes("#b45309"), "the light chart marks the missing reading with the gap colour");
+  check(/marked with a dashed line/i.test(await page.textContent(".chart-note")), "the chart note explains the gap marker");
+  const lightLegend = await page.evaluate(() => getComputedStyle(document.querySelector("#chart .u-legend")).color);
+  check(lightLegend === "rgb(15, 23, 42)", `the light legend uses the body text colour (${lightLegend})`);
+  let chrome = await chartChrome(page);
+  check(chrome.cursor === "rgb(71, 85, 105)", `the light cursor follows the theme (${chrome.cursor})`);
+  check(chrome.select === "rgba(29, 78, 216, 0.12)", `the light selection follows the theme (${chrome.select})`);
+
+  await page.click("#theme-dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  await page.waitForTimeout(200);
+  await themeTokens(page, "dark");
+  const darkImage = await canvasImage(page);
+  colours = await canvasColours(page);
+  check(colours.includes("#7dd3fc"), "the chart redraws the series line in the dark colour");
+  check(!colours.includes("#1d4ed8"), "no light palette colour is left on the dark canvas");
+  check(lightImage !== darkImage, "the chart canvas is repainted when the theme changes");
+  const darkLegend = await page.evaluate(() => getComputedStyle(document.querySelector("#chart .u-legend")).color);
+  check(darkLegend === "rgb(226, 232, 240)", `the dark legend uses the body text colour (${darkLegend})`);
+  chrome = await chartChrome(page);
+  check(chrome.cursor === "rgb(148, 163, 184)", `the dark cursor follows the theme (${chrome.cursor})`);
+  check(chrome.select === "rgba(125, 211, 252, 0.18)", `the dark selection follows the theme (${chrome.select})`);
+
+  await page.click("#theme-system");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  await page.waitForTimeout(200);
+  check((await canvasColours(page)).includes("#7dd3fc"), "the chart follows an OS switch to dark while System is selected");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await page.waitForTimeout(200);
+  check((await canvasColours(page)).includes("#1d4ed8"), "the chart follows an OS switch to light while System is selected");
+  await page.click("#theme-light");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
 
   const preview = page.locator("details.preview");
   check(!(await preview.evaluate((node) => node.open)), "the preview starts collapsed");
@@ -156,6 +493,23 @@ try {
   check(/30 days/.test(dailyNote), "the daily view reports 30 days");
   check(/1 day\(s\) have missing readings/.test(dailyNote), "the daily view marks the incomplete day");
   check(/Days with missing readings/.test(await page.textContent(".chart")), "the incomplete day has its own legend entry");
+
+  colours = await canvasColours(page);
+  check(
+    colours.includes("#1d4ed8") && colours.includes("#b45309"),
+    `the light daily bars use the light palette (${colours.slice(0, 5).join(", ")})`
+  );
+  await page.click("#theme-dark");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
+  await page.waitForTimeout(200);
+  colours = await canvasColours(page);
+  check(
+    colours.includes("#60a5fa") && colours.includes("#fbbf24"),
+    "the dark daily bars use the dark palette, including the incomplete day"
+  );
+  await page.click("#theme-light");
+  await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+  await page.waitForTimeout(200);
 
   const [dailyDownload] = await Promise.all([
     page.waitForEvent("download"),

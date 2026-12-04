@@ -105,11 +105,19 @@ public partial class Home : ComponentBase, IAsyncDisposable
         DailyTotals
     }
 
+    private enum ThemeChoice
+    {
+        System,
+        Light,
+        Dark
+    }
+
     [Inject]
     private IJSRuntime Js { get; set; } = default!;
 
     private IJSObjectReference? _charts;
     private IJSObjectReference? _downloads;
+    private IJSObjectReference? _theme;
     private DotNetObjectReference<Home>? _self;
     private NemData? _data;
     private FileSummaryView? _summary;
@@ -131,6 +139,7 @@ public partial class Home : ComponentBase, IAsyncDisposable
     private string _selected = string.Empty;
     private double _parseMilliseconds;
     private View _view = View.Intervals;
+    private ThemeChoice _themeChoice = ThemeChoice.System;
 
     private string StatusText => _busy ? "Reading your file..." : _statusMessage ?? string.Empty;
 
@@ -141,6 +150,12 @@ public partial class Home : ComponentBase, IAsyncDisposable
         _view == View.DailyTotals
             ? "Download the selected channel as daily totals CSV"
             : "Download the selected channel as interval readings CSV";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _theme = await Js.InvokeAsync<IJSObjectReference>("import", "./js/theme.js");
+        _themeChoice = ParseTheme(await _theme.InvokeAsync<string>("initialize"));
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -394,6 +409,35 @@ public partial class Home : ComponentBase, IAsyncDisposable
         await RenderChart();
     }
 
+    private async Task SetTheme(ThemeChoice choice)
+    {
+        var theme = _theme;
+
+        if (theme is null)
+        {
+            return;
+        }
+
+        _themeChoice = ParseTheme(await theme.InvokeAsync<string>("set", ThemeName(choice)));
+        StateHasChanged();
+    }
+
+    private static string ThemeName(ThemeChoice choice) =>
+        choice switch
+        {
+            ThemeChoice.Light => "light",
+            ThemeChoice.Dark => "dark",
+            _ => "system"
+        };
+
+    private static ThemeChoice ParseTheme(string preference) =>
+        preference switch
+        {
+            "light" => ThemeChoice.Light,
+            "dark" => ThemeChoice.Dark,
+            _ => ThemeChoice.System
+        };
+
     private async Task SetView(View view)
     {
         if (_view == view)
@@ -479,7 +523,9 @@ public partial class Home : ComponentBase, IAsyncDisposable
         var minimum = numbers.Length > 0 ? numbers.Min() : double.NaN;
         var maximum = numbers.Length > 0 ? numbers.Max() : double.NaN;
 
-        var gaps = missing > 0 ? $", {missing:N0} missing readings drawn as gaps" : string.Empty;
+        var gaps = missing > 0
+            ? $", {missing:N0} missing {(missing == 1 ? "reading" : "readings")} drawn as {(missing == 1 ? "a gap" : "gaps")}"
+            : string.Empty;
 
         _chartSummary =
             $"Showing {starts.Length:N0} interval readings from {FileSummaryView.FormatTimestamp(starts[0])} to {FileSummaryView.FormatTimestamp(starts[^1])}, {series.Value.Uom}, minimum {minimum:0.###}, maximum {maximum:0.###}{gaps}.";
@@ -487,6 +533,7 @@ public partial class Home : ComponentBase, IAsyncDisposable
         _chartNote =
             $"Points are interval starts in NEM market time. {starts.Length:N0} readings of {series.Value.IntervalLength} minutes"
             + (downsampled ? $", drawn as minimum, maximum and gaps over {buckets} columns." : ".")
+            + (missing > 0 ? " Missing readings are marked with a dashed line." : string.Empty)
             + " The preview below has the same readings as a table.";
 
         StateHasChanged();
@@ -751,6 +798,17 @@ public partial class Home : ComponentBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _self?.Dispose();
+
+        if (_theme is not null)
+        {
+            try
+            {
+                await _theme.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
 
         if (_charts is not null)
         {
