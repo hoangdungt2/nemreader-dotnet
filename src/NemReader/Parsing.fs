@@ -342,7 +342,7 @@ module Parsing =
 
   let private handleNem12Row (line: int) (row: string list) (state: ParserState) : Result<ParserState, string> =
     match Text.tryItem 0 row |> Option.bind Text.parseInt with
-    | None -> Error "Record indicator is not a number"
+    | None -> Error "Record indicator is not a number. The file does not look like NEM12 or NEM13 data."
     | Some 900 ->
       let warnings =
         match state.EndRecordLines with
@@ -470,7 +470,13 @@ module Parsing =
           loop (line + 1) state rest
         else
           match Text.tryItem 0 row |> Option.bind Text.parseInt with
-          | None -> Error(InvalidRow(line, "Record indicator is not a number"))
+          | None ->
+            Error(
+              InvalidRow(
+                line,
+                "Record indicator is not a number. The file does not look like NEM12 or NEM13 data."
+              )
+            )
           | Some 900 -> Ok(finish state)
           | Some indicator ->
             match handleNem13Row line indicator row state with

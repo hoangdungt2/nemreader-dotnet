@@ -104,10 +104,29 @@ module NemFile =
       | [ entry ] -> Some entry
       | _ -> None
 
+  /// Expanded size allowed for a single zip entry. Meter files are a few
+  /// megabytes; anything near this is a mistake or a zip bomb.
+  let private maxExpandedBytes = 200L * 1024L * 1024L
+
   let private readEntry (entry: ZipArchiveEntry) : byte[] =
+    if entry.Length > maxExpandedBytes then
+      raise (InvalidDataException $"The file inside the zip expands to more than {maxExpandedBytes / 1024L / 1024L} MB")
+
     use entryStream = entry.Open()
     use buffer = new MemoryStream()
-    entryStream.CopyTo buffer
+    let chunk = Array.zeroCreate<byte> 81920
+    let mutable total = 0L
+    let mutable bytesRead = entryStream.Read(chunk, 0, chunk.Length)
+
+    while bytesRead > 0 do
+      total <- total + int64 bytesRead
+
+      if total > maxExpandedBytes then
+        raise (InvalidDataException $"The file inside the zip expands to more than {maxExpandedBytes / 1024L / 1024L} MB")
+
+      buffer.Write(chunk, 0, bytesRead)
+      bytesRead <- entryStream.Read(chunk, 0, chunk.Length)
+
     buffer.ToArray()
 
   /// Parse a file from its raw bytes, detecting zip archives.
@@ -119,7 +138,8 @@ module NemFile =
 
         match chooseEntry (zipEntries archive) with
         | Some entry -> readText options entry.FullName (decode (readEntry entry))
-        | None -> Error(InvalidZip "The zip file does not contain a CSV file")
+        | None ->
+          Error(InvalidZip "The zip file does not contain a CSV file. Unzip it and choose the NEM12 or NEM13 CSV inside.")
       with
       | :? InvalidDataException as error -> Error(InvalidZip error.Message)
     else

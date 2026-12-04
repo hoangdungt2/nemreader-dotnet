@@ -59,6 +59,24 @@ let ``Reads a zip with a single entry`` () =
   | Ok data -> Assert.Equal<string list>([ "NEM0004" ], NemData.nmis data)
 
 [<Fact>]
+let ``Rejects a zip entry that expands past the limit`` () =
+  use buffer = new MemoryStream()
+
+  do
+    use archive = new ZipArchive(buffer, ZipArchiveMode.Create, true)
+    let entry = archive.CreateEntry "huge.csv"
+    use stream = entry.Open()
+    let chunk = Array.zeroCreate<byte> (1024 * 1024)
+
+    for _ in 1..201 do
+      stream.Write(chunk, 0, chunk.Length)
+
+  match NemFile.readBytes ReadOptions.defaults "huge.zip" (buffer.ToArray()) with
+  | Ok _ -> failwith "Expected the zip to be rejected"
+  | Error (InvalidZip detail) -> Assert.Contains("200 MB", detail)
+  | Error error -> failwith $"Unexpected error: {NemError.describe error}"
+
+[<Fact>]
 let ``Rejects a zip without a CSV`` () =
   match readZip [ "a.txt", "Not meter data"; "b.txt", "Still not" ] with
   | Ok _ -> failwith "Expected the zip to be rejected"

@@ -12,8 +12,12 @@ type DailyTotal =
     Uom: string
     /// The quality method when every reading agrees, or "V" when they differ.
     Quality: string
-    /// Number of readings added into the total.
-    ReadingCount: int }
+    /// Number of readings added into the total, including missing ones.
+    ReadingCount: int
+    /// Readings that carried a value.
+    ValidReadings: int
+    /// Readings with no value, which add nothing to the total.
+    MissingReadings: int }
 
 /// Counts and date range for a single channel.
 type ChannelSummary =
@@ -73,7 +77,8 @@ module Summary =
       Qualities: string list
       Uom: string
       SerialNumber: string
-      Readings: int }
+      Readings: int
+      Missing: int }
 
   let private channelReadings (data: NemData) : ChannelReadings list =
     let nmis =
@@ -118,7 +123,8 @@ module Summary =
               Qualities = []
               Uom = ""
               SerialNumber = ""
-              Readings = 0 }
+              Readings = 0
+              Missing = 0 }
 
         let qualities =
           if List.contains reading.QualityMethod previous.Qualities then
@@ -126,12 +132,15 @@ module Summary =
           else
             previous.Qualities @ [ reading.QualityMethod ]
 
+        let missing = if Option.isNone reading.ReadValue then previous.Missing + 1 else previous.Missing
+
         let updated =
           { Total = previous.Total + defaultArg reading.ReadValue 0.0
             Qualities = qualities
             Uom = reading.Uom
             SerialNumber = reading.MeterSerialNumber
-            Readings = previous.Readings + 1 }
+            Readings = previous.Readings + 1
+            Missing = missing }
 
         Map.add day updated accumulated)
       Map.empty
@@ -150,7 +159,9 @@ module Summary =
         Total = totals.Total
         Uom = totals.Uom
         Quality = quality
-        ReadingCount = totals.Readings })
+        ReadingCount = totals.Readings
+        ValidReadings = totals.Readings - totals.Missing
+        MissingReadings = totals.Missing })
 
   /// Daily totals for every channel in the file.
   let dailyTotals (data: NemData) : DailyTotal list =

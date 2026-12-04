@@ -70,6 +70,18 @@ let ``Counts missing readings`` () =
   Assert.Equal(1, summary.MissingCount)
 
 [<Fact>]
+let ``Counts valid and missing readings per day`` () =
+  let text = nem12 ([ "1"; ""; "3" ] @ List.replicate 45 "1")
+  let totals = Summary.dailyTotals (parse text)
+
+  Assert.Single totals |> ignore
+  let total = totals.Head
+  Assert.Equal(48, total.ReadingCount)
+  Assert.Equal(47, total.ValidReadings)
+  Assert.Equal(1, total.MissingReadings)
+  Assert.Equal(49.0, total.Total, 6)
+
+[<Fact>]
 let ``Totals readings per day`` () =
   let data = readStrict "unzipped/Example_NEM12_multiple_meters.csv"
   let totals = Summary.dailyTotals data
