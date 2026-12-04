@@ -3,6 +3,7 @@ module NemReader.Tests.CliTests
 open System.IO
 open Xunit
 open NemReader
+open NemReader.Cli
 open NemReader.Tests.TestData
 
 let private run args =

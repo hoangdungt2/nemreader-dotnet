@@ -1,8 +1,9 @@
-module NemReader.CommandLine
+module NemReader.Cli.CommandLine
 
 open System
 open System.IO
 open System.Reflection
+open NemReader
 
 /// Package version, taken from the assembly metadata.
 let version =

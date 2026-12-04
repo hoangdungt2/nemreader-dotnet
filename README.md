@@ -15,9 +15,11 @@ The library has no dependencies beyond `FSharp.Core`.
 
 ## Supported frameworks
 
-The library targets `netstandard2.0`, so it works on .NET Framework 4.6.1 and
-later, and on .NET 6, 8, 10 and newer. The command line project and the tests
-target .NET 8 (LTS).
+The library targets `netstandard2.0` and `net8.0`, so it works on .NET Framework
+4.6.1 and later, and on .NET 6, 8, 10 and newer. The `net8.0` build carries the
+trimming metadata that linker enabled apps, including Blazor WebAssembly, use
+to drop the parts of the library they do not call. The command line project and
+the tests target .NET 8 (LTS).
 
 ## Install
 
@@ -27,8 +29,9 @@ dotnet add package NemReader
 
 ## Reading a file
 
-`NemFile.read` accepts a path to a CSV file or a single entry zip archive. Zip
-archives are detected from their contents, so file names do not matter.
+`NemFile.read` accepts a path to a CSV file or a zip archive. Zip archives are
+detected from their contents, so file names do not matter, and the first CSV
+entry inside an archive is the one that gets read.
 
 ```fsharp
 open System
@@ -58,6 +61,10 @@ or a missing end of data row, is collected in `Warnings` rather than logged.
 Missing header rows and other quirks of real world files are tolerated by
 default. Use `NemFile.readWith { Strict = true }` to require a header row, and
 `NemFile.readStream` to read from an open stream.
+
+Files are decoded as UTF-8. When the bytes are not valid UTF-8 they are decoded
+as Latin-1, which is what most single byte exports turn out to be, instead of
+producing replacement characters and a page of parser warnings.
 
 ## Using NemReader from C#
 
@@ -178,6 +185,38 @@ averaged.
 with helpers to read columns, filter rows, rename or drop columns, and write
 CSV.
 
+## Summaries
+
+`Summary.ofFile` describes a parsed file, which is the part a user interface
+needs before it plots anything:
+
+```fsharp
+let summary = Summary.ofFile data
+
+printfn $"{summary.VersionHeader}: {summary.NmiCount} NMI(s), {summary.ChannelCount} channel(s)"
+printfn $"{summary.ReadingCount} readings, {summary.MissingCount} missing"
+
+for channel in summary.Channels do
+  printfn $"{channel.Nmi}[{channel.Channel}] {channel.IntervalLength} min, {channel.ReadingCount} readings"
+```
+
+`Summary.channelSummaries` returns just the channels, and `Summary.series`
+returns one channel's readings as parallel `Starts` and `Values` arrays, with
+`nan` where a reading is missing:
+
+```fsharp
+match Summary.series "VABD000163" "E1" data with
+| Some series ->
+  printfn $"{series.Starts.Length} points of {series.IntervalLength} minutes in {series.Uom}"
+| None ->
+  printfn "No readings for that channel"
+```
+
+`Summary.dailyTotals` returns one `DailyTotal` per channel per day with the
+total, unit, reading count and quality method (`"V"` when a day mixes several),
+and `Summary.dailyTotalsForChannel` narrows it to one channel. These are the
+numbers behind the daily totals CSV, without the CSV in the way.
+
 ## CSV output
 
 ```fsharp
@@ -212,6 +251,13 @@ dotnet run --project src/NemReader.Cli -- list-nmis "tests/NemReader.Tests/examp
 The following NMI[suffix] exist in this file:
 VABD000163[E1,Q1]
 ```
+
+## In the browser
+
+`web/NemReader.Web` is a Blazor WebAssembly page that reads files with
+`NemFile.readBytes` in the tab, shows a summary and plots a channel. Nothing is
+uploaded, so it needs static hosting and nothing else. Build and size notes are
+in [web/README.md](web/README.md).
 
 ## Differences from the Python original
 

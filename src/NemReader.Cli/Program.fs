@@ -1,7 +1,7 @@
 module Program
 
 open System
-open NemReader
+open NemReader.Cli
 
 [<EntryPoint>]
 let main argv =

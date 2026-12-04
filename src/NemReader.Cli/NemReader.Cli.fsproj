@@ -5,10 +5,12 @@
     <TargetFramework>net8.0</TargetFramework>
     <AssemblyName>NemReader.Cli</AssemblyName>
     <RootNamespace>NemReader.Cli</RootNamespace>
+    <Version>0.1.2</Version>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="CommandLine.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 

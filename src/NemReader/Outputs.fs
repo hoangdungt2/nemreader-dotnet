@@ -35,12 +35,6 @@ module Outputs =
       EventCode: string
       EventDesc: string }
 
-  type private DaySummary =
-    { Total: float
-      Qualities: string list
-      Uom: string
-      SerialNumber: string }
-
   let private toLongRow (nmi: string) (suffix: string) (reading: Reading) =
     { Nmi = nmi
       Suffix = suffix
@@ -200,70 +194,6 @@ module Outputs =
     File.WriteAllText(path, String.concat "\n" lines + "\n")
     path
 
-  let private dailyRows
-    (nmi: string)
-    (transactions: ChannelTransactions)
-    (readings: ChannelReadings)
-    : string list list =
-    transactions
-    |> Map.toList
-    |> List.map fst
-    |> List.collect (fun channel ->
-      let channelReadings = readings |> Map.tryFind channel |> Option.defaultValue []
-
-      let reads =
-        if channel.Length > 0 && Char.IsDigit channel[0] then
-          SplitDays.splitMultidayReads channelReadings
-        else
-          channelReadings
-
-      let summary =
-        reads
-        |> List.fold
-          (fun (accumulated: Map<string, DaySummary>) (reading: Reading) ->
-            let day = reading.TStart.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
-
-            let previous =
-              accumulated
-              |> Map.tryFind day
-              |> Option.defaultValue
-                { Total = 0.0
-                  Qualities = []
-                  Uom = ""
-                  SerialNumber = "" }
-
-            let qualities =
-              if List.contains reading.QualityMethod previous.Qualities then
-                previous.Qualities
-              else
-                previous.Qualities @ [ reading.QualityMethod ]
-
-            let updated =
-              { Total = previous.Total + defaultArg reading.ReadValue 0.0
-                Qualities = qualities
-                Uom = reading.Uom
-                SerialNumber = reading.MeterSerialNumber }
-
-            Map.add day updated accumulated)
-          Map.empty
-
-      summary
-      |> Map.toList
-      |> List.map (fun (day, summary) ->
-        let quality =
-          match summary.Qualities with
-          | [] -> ""
-          | [ quality ] -> quality
-          | _ -> "V"
-
-        [ nmi
-          summary.SerialNumber
-          day
-          channel
-          summary.Total.ToString(CultureInfo.InvariantCulture)
-          summary.Uom
-          quality ]))
-
   /// Write a transposed CSV for every NMI, returning the paths written.
   let saveTransposedCsv (outputDir: string) (setInterval: int option) (data: NemData) : string list =
     Directory.CreateDirectory outputDir |> ignore
@@ -300,15 +230,15 @@ module Outputs =
       [ "nmi"; "meter_sn"; "day"; "channel"; "day_total"; "uom"; "quality_method" ]
 
     let rows =
-      NemData.nmis data
-      |> List.collect (fun nmi ->
-        let transactions =
-          data.Transactions |> Map.tryFind nmi |> Option.defaultValue Map.empty
-
-        let readings =
-          data.Readings |> Map.tryFind nmi |> Option.defaultValue Map.empty
-
-        dailyRows nmi transactions readings)
+      Summary.dailyTotals data
+      |> List.map (fun total ->
+        [ total.Nmi
+          total.MeterSerialNumber
+          total.Day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+          total.Channel
+          total.Total.ToString(CultureInfo.InvariantCulture)
+          total.Uom
+          total.Quality ])
 
     saveCsv headings rows path
 

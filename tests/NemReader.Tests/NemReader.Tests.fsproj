@@ -12,6 +12,7 @@
     <Compile Include="CliTests.fs" />
     <Compile Include="ConsumptionDataTests.fs" />
     <Compile Include="DaySplitTests.fs" />
+    <Compile Include="EncodingTests.fs" />
     <Compile Include="FileOutputTests.fs" />
     <Compile Include="FramePivotTests.fs" />
     <Compile Include="HeaderDatestampTests.fs" />
@@ -23,6 +24,8 @@
     <Compile Include="OpenExamplesTests.fs" />
     <Compile Include="OptionalColumnsTests.fs" />
     <Compile Include="UnitCapitalisationTests.fs" />
+    <Compile Include="SummaryTests.fs" />
+    <Compile Include="ZipTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
@@ -34,6 +37,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/NemReader/NemReader.fsproj" />
+    <ProjectReference Include="../../src/NemReader.Cli/NemReader.Cli.fsproj" />
   </ItemGroup>
 
 </Project>
