@@ -432,6 +432,8 @@ try {
   const lightImage = await canvasImage(page);
   let colours = await canvasColours(page);
   check(colours.includes("#1d4ed8"), `the light chart draws the series line in the light colour (${colours.slice(0, 5).join(", ")})`);
+  check(colours.includes("#334155"), "the light chart draws the axes and labels in the light axis colour");
+  check(colours.includes("#d5deea"), "the light chart draws the grid in the light grid colour");
   check(colours.includes("#b45309"), "the light chart marks the missing reading with the gap colour");
   check(/marked with a dashed line/i.test(await page.textContent(".chart-note")), "the chart note explains the gap marker");
   const lightLegend = await page.evaluate(() => getComputedStyle(document.querySelector("#chart .u-legend")).color);
@@ -447,6 +449,8 @@ try {
   const darkImage = await canvasImage(page);
   colours = await canvasColours(page);
   check(colours.includes("#7dd3fc"), "the chart redraws the series line in the dark colour");
+  check(colours.includes("#e2e8f0"), "the dark chart draws the axes and labels in the dark axis colour");
+  check(colours.includes("#334155"), "the dark chart draws the grid in the dark grid colour");
   check(!colours.includes("#1d4ed8"), "no light palette colour is left on the dark canvas");
   check(lightImage !== darkImage, "the chart canvas is repainted when the theme changes");
   const darkLegend = await page.evaluate(() => getComputedStyle(document.querySelector("#chart .u-legend")).color);

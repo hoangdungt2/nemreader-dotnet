@@ -120,7 +120,7 @@ tens of megabytes for a parser that spends its time on strings, not arithmetic.
 ## Tests
 
 `web/tests/smoke.mjs` serves the published site (or a live one), loads it in
-headless Chromium, and runs 123 checks: the sample, the picker, drag and drop,
+headless Chromium, and runs 127 checks: the sample, the picker, drag and drop,
 the collapsed preview, both CSV downloads and both chart views, the incomplete
 day marker, the empty file and non-NEM states, no sideways scrolling at 390px,
 and that no network request happens while a file is parsed. It also covers the
