@@ -1,0 +1,110 @@
+<div class="page">
+  <header class="masthead">
+    <h1>NemReader</h1>
+    <p class="tagline">Look at NEM12 and NEM13 meter data without installing anything.</p>
+    <p class="privacy">Files are read on this device. Nothing is uploaded to a server.</p>
+  </header>
+
+  <section id="drop-zone" class="drop-zone">
+    <InputFile OnChange="OnFileSelected" accept=".csv,.txt,.zip" class="file-input" />
+    <p class="hint">Drop a NEM12 or NEM13 file here, or choose one. CSV, TXT or ZIP, up to 50&nbsp;MB.</p>
+    @if (_fileName is not null)
+    {
+      <p class="file-name">@_fileName <span class="muted">(@FormatSize(_fileSize))</span></p>
+    }
+  </section>
+
+  @if (_error is not null)
+  {
+    <div class="panel error" role="alert">
+      <strong>Could not read that file.</strong>
+      <p>@_error</p>
+    </div>
+  }
+
+  @if (_summary is not null)
+  {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Summary</h2>
+        <span class="muted">parsed in @_parseMilliseconds.ToString("0") ms</span>
+      </div>
+
+      <dl class="facts">
+        <div><dt>Version</dt><dd>@_summary.Version</dd></div>
+        <div><dt>NMIs</dt><dd>@_summary.NmiCount <span class="muted">@_summary.NmiList</span></dd></div>
+        <div><dt>Channels</dt><dd>@_summary.ChannelCount</dd></div>
+        <div><dt>Readings</dt><dd>@_summary.ReadingCount.ToString("N0")</dd></div>
+        <div><dt>Missing</dt><dd>@_summary.MissingCount.ToString("N0")</dd></div>
+        <div><dt>Intervals</dt><dd>@_summary.IntervalLengths</dd></div>
+        <div><dt>First reading</dt><dd>@_summary.FirstReading</dd></div>
+        <div><dt>Last reading</dt><dd>@_summary.LastReading</dd></div>
+      </dl>
+
+      @if (_summary.Warnings.Length > 0)
+      {
+        <details class="warnings">
+          <summary>@_summary.Warnings.Length warning(s)</summary>
+          <ul>
+            @foreach (var warning in _summary.Warnings)
+            {
+              <li>@warning</li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+
+    @if (_channels.Length > 0)
+    {
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Chart</h2>
+          <select @bind="_selected" @bind:after="OnChannelChanged" aria-label="Channel">
+            @foreach (var channel in _channels)
+            {
+              <option value="@channel.Key">@channel.Nmi @channel.ChannelSuffix (@channel.Uom)</option>
+            }
+          </select>
+        </div>
+        <div id="chart" class="chart"></div>
+        @if (_chartNote is not null)
+        {
+          <p class="muted chart-note">@_chartNote</p>
+        }
+      </section>
+    }
+
+    @if (_summary.Channels.Length > 0)
+    {
+      <section class="panel">
+        <h2>Channels</h2>
+        <table class="channels">
+          <thead>
+            <tr><th>NMI</th><th>Channel</th><th>Intervals</th><th>Readings</th><th>Missing</th><th>Range</th></tr>
+          </thead>
+          <tbody>
+            @foreach (var channel in _summary.Channels)
+            {
+              <tr>
+                <td>@channel.Nmi</td>
+                <td>@channel.Channel</td>
+                <td>@($"{channel.IntervalMinutes} min")</td>
+                <td>@channel.ReadingCount.ToString("N0")</td>
+                <td>@channel.MissingCount.ToString("N0")</td>
+                <td>@channel.Range</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+
+  <footer class="footer">
+    <p>
+      Parsed with the <a href="https://www.nuget.org/packages/NemReader">NemReader</a> library.
+      Times are NEM market time, as recorded in the file.
+    </p>
+  </footer>
+</div>
