@@ -44,11 +44,14 @@ locale does not affect parsing. The library parses with
 ## What the page does
 
 - Reads a file through the picker or drag and drop, up to 50 MB, and warns
-  above 10 MB because parsing happens on the UI thread.
+  above 10 MB because parsing happens on the UI thread. The size and the file
+  extension are checked before anything is read, a drop is checked before the
+  bytes are pulled into the tab, and a zip entry may not expand past 200 MB.
 - Shows the header version, NMI and channel counts, reading and missing counts,
   interval length and the first and last reading.
 - Plots the selected channel as intervals, or as daily totals taken from
-  `Summary.dailyTotalsForChannel`.
+  `Summary.dailyTotalsForChannel`. Days with missing readings get their own
+  colour and legend entry, and the CSV carries valid and missing counts.
 - Downsamples the interval chart to one min/max bucket per pixel column, so
   spikes are still visible when a year of readings is on screen.
 - Exports the selected channel as CSV, either the interval readings or the
@@ -57,7 +60,16 @@ locale does not affect parsing. The library parses with
 - Generates a 30 day synthetic NEM12 file in the tab, so the page can be tried
   without a real file.
 - Labels every time as NEM market time (AEST, no daylight saving), including
-  the chart axis and the table headings.
+  the chart axis and the table headings, and says that plotted points are
+  interval starts.
+- Keeps the layout usable on a phone: tables scroll inside their own region,
+  the chart is sized to its container, and the summary folds into two columns.
+- Describes the chart in text for assistive technology, uses colours that work
+  in light and dark mode, and keeps controls at least 44px tall.
+- Explains failures: unsupported files, zips without a CSV, and files that are
+  not NEM12 or NEM13 get a next step, with the parser message in a details
+  line. Empty files and files without channels say "No meter readings found"
+  instead of showing an empty summary.
 
 The C# in `Home.razor.cs` is deliberately thin. Parsing, summaries, daily
 totals and the plotted arrays all come from the library (`NemFile.readBytes`,
@@ -70,9 +82,9 @@ compresses on the fly (Cloudflare, for example):
 
 | | |
 | --- | --- |
-| Published files | 57 |
-| Uncompressed | 10.20 MB |
-| Brotli | 3.11 MB |
+| Published files | 59 |
+| Uncompressed | 10.24 MB |
+| Brotli | 3.12 MB |
 
 The biggest contributors to the 3.11 MB:
 
@@ -83,8 +95,8 @@ The biggest contributors to the 3.11 MB:
 | `System.Private.CoreLib` | 515 KB |
 | `System.Text.Json` | 124 KB |
 | `System.Linq.Expressions` | 112 KB |
-| `NemReader` (trimmed) | 51 KB |
-| `NemReader.Web` | 19 KB |
+| `NemReader` (trimmed) | 52 KB |
+| `NemReader.Web` | 20 KB |
 | uPlot | 20 KB |
 
 `System.Text.Json` and the configuration assemblies come with
@@ -100,9 +112,10 @@ tens of megabytes for a parser that spends its time on strings, not arithmetic.
 ## Tests
 
 `web/tests/smoke.mjs` serves the published site (or a live one), loads it in
-headless Chromium, and checks the sample, the picker, drag and drop, the
-preview table, both CSV downloads, both chart views, the privacy wording, and
-that no network request happens while a file is parsed.
+headless Chromium, and runs 43 checks: the sample, the picker, drag and drop,
+the collapsed preview, both CSV downloads and both chart views, the incomplete
+day marker, the empty file and non-NEM states, the privacy wording, no sideways
+scrolling at 390px, and that no network request happens while a file is parsed.
 
 ```
 cd web/tests
@@ -115,6 +128,34 @@ SMOKE_BIG_FILE=1 node smoke.mjs                  # also checks the 10 MB warning
 
 The large file check builds an 11 MB file and parses it, which takes around ten
 seconds, so it is opt in.
+
+## Deploy
+
+The site is static, so any host that serves files works. It is deployed to
+Cloudflare Pages as the `nemreader` project, direct upload, with
+`nemreader.josevu.com` attached.
+
+`wwwroot/_headers` sets long lived caching for the fingerprinted `_framework`
+files and no caching for `index.html`; `wwwroot/_redirects` sends unknown paths
+to the app shell so deep links work. Both land in the publish output.
+
+`.github/workflows/web.yml` builds, smoke tests and deploys on pushes to `main`
+that touch the web app or the library, and on manual runs. It needs two
+repository secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | API token with the Cloudflare Pages edit permission |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account id |
+
+Deploys from any other branch are skipped on purpose: the workflow builds and
+tests them but does not publish. To deploy by hand:
+
+```
+rm -rf artifacts/web
+cd web/NemReader.Web && dotnet publish -c Release -o ../../artifacts/web
+cd ../../web/NemReader.Web && npx wrangler pages deploy ../../artifacts/web/wwwroot --project-name nemreader --branch main
+```
 
 ## Layout
 

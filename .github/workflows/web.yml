@@ -1,0 +1,60 @@
+name: Web
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'web/**'
+      - 'src/NemReader/**'
+      - '.github/workflows/web.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'src/NemReader/**'
+      - '.github/workflows/web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish the web app
+        working-directory: web/NemReader.Web
+        run: dotnet publish -c Release -o ../../artifacts/web
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the smoke test
+        working-directory: web/tests
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Smoke test the published site
+        working-directory: web/tests
+        run: node smoke.mjs ../../artifacts/web/wwwroot
+
+      # Only main deploys, and only from a push or a manual run of main.
+      - name: Deploy to Cloudflare Pages
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        working-directory: web/NemReader.Web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages deploy ../../artifacts/web/wwwroot \
+            --project-name nemreader \
+            --branch main \
+            --commit-dirty=true

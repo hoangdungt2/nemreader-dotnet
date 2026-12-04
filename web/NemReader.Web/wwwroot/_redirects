@@ -1,0 +1,2 @@
+# Any path that is not a file returns the app shell, so deep links work.
+/*    /index.html   200
