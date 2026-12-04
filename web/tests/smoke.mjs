@@ -85,6 +85,18 @@ try {
   await page.goto(baseUrl, { waitUntil: "load" });
   await page.waitForSelector("#drop-zone", { timeout: 180000 });
   await page.waitForLoadState("networkidle");
+
+  // The page imports its JavaScript modules after the first render. Wait for
+  // those one-off requests before measuring anything about parsing.
+  await page.waitForFunction(
+    () => {
+      const names = performance.getEntriesByType("resource").map((entry) => entry.name);
+      return names.some((name) => name.includes("/js/file-drop.js")) && names.some((name) => name.includes("/js/nemreader-charts.js"));
+    },
+    { timeout: 60000 }
+  );
+  await page.waitForTimeout(300);
+
   check(true, "the app boots and renders the drop zone");
 
   const privacy = (await page.textContent(".privacy")).replace(/\s+/g, " ").trim();
