@@ -1,45 +1,95 @@
-<div class="page">
+<div class="page" aria-busy="@Aria(_busy)">
   <header class="masthead">
     <h1>NemReader</h1>
     <p class="tagline">Look at NEM12 and NEM13 meter data without installing anything.</p>
     <p class="privacy">
-      We never upload your data. Your file is read, parsed and charted inside this
-      browser tab, there is no upload endpoint, no analytics on the contents, and
-      nothing is saved when you close the page.
+      Your file is processed in this browser and is not uploaded. Downloads you
+      choose to save stay on your device.
     </p>
   </header>
 
   <section id="drop-zone" class="drop-zone">
-    <InputFile OnChange="OnFileSelected" accept=".csv,.txt,.zip" class="file-input" />
-    <p class="hint">Drop a NEM12 or NEM13 file here, or choose one. CSV, TXT or ZIP, up to 50&nbsp;MB.</p>
+    <label class="field-label" for="file-input">Meter data file</label>
+    <InputFile id="file-input"
+               class="file-input"
+               OnChange="OnFileSelected"
+               accept=".csv,.txt,.zip"
+               aria-describedby="file-hint" />
+
+    <p id="file-hint" class="hint">
+      NEM12 or NEM13 data as CSV, TXT or ZIP, up to 50&nbsp;MB. Files over
+      10&nbsp;MB are read in this tab and can take a few seconds.
+    </p>
+
     <p class="hint">
       No file to hand?
-      <button type="button" class="link-button" @onclick="LoadSample">Try a sample</button>
-      generated in this tab.
+      <button type="button" class="button secondary" @onclick="LoadSample">Try a sample</button>
     </p>
+
     @if (_fileName is not null)
     {
       <p class="file-name">@_fileName <span class="muted">(@FormatSize(_fileSize))</span></p>
     }
   </section>
 
+  <p class="status" role="status" aria-live="polite">
+    @if (_busy)
+    {
+      <span class="spinner" aria-hidden="true"></span>
+    }
+    @StatusText
+  </p>
+
   @if (_sizeWarning is not null)
   {
-    <div class="panel warning" role="status">
+    <div class="panel warning">
       <strong>Large file.</strong>
       <p>@_sizeWarning</p>
     </div>
   }
 
-  @if (_error is not null)
+  @if (_errorTitle is not null)
   {
     <div class="panel error" role="alert">
-      <strong>Could not read that file.</strong>
-      <p>@_error</p>
+      <h2>@_errorTitle</h2>
+      @if (_errorNextStep is not null)
+      {
+        <p>@_errorNextStep</p>
+      }
+      @if (_errorDetail is not null)
+      {
+        <details class="details">
+          <summary>Technical details</summary>
+          <p>@_errorDetail</p>
+        </details>
+      }
     </div>
   }
 
-  @if (_summary is not null)
+  @if (_emptyResult && _summary is not null)
+  {
+    <section class="panel empty">
+      <h2>No meter readings found</h2>
+      <p>
+        This file parsed as @_summary.Version but has no NMI or channel records.
+        @(_fileSize == 0 ? "The file is empty." : "")
+      </p>
+      <p>
+        Check that the export has NMI data rows: 200 and 300 for interval data,
+        250 for accumulated data. Then choose the file again.
+      </p>
+      <details class="details">
+        <summary>Parser details</summary>
+        <p>Version: @_summary.Version</p>
+        @foreach (var warning in _summary.Warnings)
+        {
+          <p>@warning</p>
+        }
+      </details>
+    </section>
+  }
+
+  @if (_summary is not null && !_emptyResult)
   {
     <section class="panel">
       <div class="panel-head">
@@ -54,8 +104,8 @@
         <div><dt>Readings</dt><dd>@_summary.ReadingCount.ToString("N0")</dd></div>
         <div><dt>Missing</dt><dd>@_summary.MissingCount.ToString("N0")</dd></div>
         <div><dt>Intervals</dt><dd>@_summary.IntervalLengths</dd></div>
-        <div><dt>First reading</dt><dd>@_summary.FirstReading</dd></div>
-        <div><dt>Last reading</dt><dd>@_summary.LastReading</dd></div>
+        <div><dt>First interval starts</dt><dd>@_summary.FirstIntervalStarts</dd></div>
+        <div><dt>Last interval ends</dt><dd>@_summary.LastIntervalEnds</dd></div>
       </dl>
 
       @if (_summary.HeaderAssumed)
@@ -65,7 +115,7 @@
 
       @if (_summary.Warnings.Length > 0)
       {
-        <details class="warnings">
+        <details class="details">
           <summary>@_summary.Warnings.Length warning(s)</summary>
           <ul>
             @foreach (var warning in _summary.Warnings)
@@ -83,12 +133,14 @@
         <div class="panel-head">
           <h2>Chart</h2>
           <div class="actions">
-            <select @bind="_selected" @bind:after="OnChannelChanged" aria-label="Channel">
+            <label class="visually-hidden" for="channel">Channel</label>
+            <select id="channel" @bind="_selected" @bind:after="OnChannelChanged">
               @foreach (var channel in _channels)
               {
                 <option value="@channel.Key">@channel.Nmi @channel.ChannelSuffix (@channel.Uom)</option>
               }
             </select>
+
             <div class="toggle" role="group" aria-label="Chart view">
               <button type="button"
                       aria-pressed="@Aria(_view == View.Intervals)"
@@ -97,74 +149,102 @@
                       aria-pressed="@Aria(_view == View.DailyTotals)"
                       @onclick="() => SetView(View.DailyTotals)">Daily totals</button>
             </div>
-            <button type="button" class="button" @onclick="DownloadCsv">Download CSV</button>
+
+            <button type="button"
+                    class="button"
+                    aria-label="@ExportLabel"
+                    @onclick="DownloadCsv">@ExportText</button>
           </div>
         </div>
 
-        <div id="chart" class="chart"></div>
+        <div id="chart"
+             class="chart"
+             role="img"
+             aria-label="@(_chartSummary ?? "Chart of the selected channel")"></div>
+
+        @if (_chartSummary is not null)
+        {
+          <p class="chart-summary">@_chartSummary</p>
+        }
 
         @if (_chartNote is not null)
         {
-          <p class="muted chart-note">@_chartNote Times are NEM market time (AEST, no daylight saving).</p>
+          <p class="muted chart-note">@_chartNote</p>
         }
       </section>
 
       <section class="panel">
-        <div class="panel-head">
-          <h2>Readings preview</h2>
-          <span class="muted">@_previewNote</span>
-        </div>
-
-        <table class="readings">
-          <thead>
-            <tr>
-              <th>Start (NEM time)</th>
-              <th>End (NEM time)</th>
-              <th class="number">Value</th>
-              <th>Unit</th>
-              <th>Quality</th>
-              <th>Event</th>
-            </tr>
-          </thead>
-          <tbody>
-            @foreach (var row in _preview)
-            {
-              <tr>
-                <td>@row.Start</td>
-                <td>@row.End</td>
-                <td class="number">@(row.Value.Length == 0 ? "-" : row.Value)</td>
-                <td>@row.Uom</td>
-                <td>@row.Quality</td>
-                <td>@(row.Event.Length == 0 ? "-" : row.Event)</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
-    }
-
-    @if (_summary.Channels.Length > 0)
-    {
-      <section class="panel">
         <h2>Channels</h2>
-        <table class="channels">
-          <thead>
-            <tr><th>NMI</th><th>Channel</th><th>Intervals</th><th>Readings</th><th>Missing</th><th>Range (NEM time)</th></tr>
-          </thead>
-          <tbody>
-            @foreach (var channel in _summary.Channels)
-            {
+        <div class="table-scroll" role="region" aria-label="Channels in this file" tabindex="0">
+          <table class="channels">
+            <caption class="visually-hidden">Channels in this file, with reading counts and date ranges in NEM market time</caption>
+            <thead>
               <tr>
-                <td>@channel.Nmi</td>
-                <td>@channel.Channel</td>
-                <td>@($"{channel.IntervalMinutes} min")</td>
-                <td>@channel.ReadingCount.ToString("N0")</td>
-                <td>@channel.MissingCount.ToString("N0")</td>
-                <td>@channel.Range</td>
+                <th scope="col">NMI</th>
+                <th scope="col">Channel</th>
+                <th scope="col">Intervals</th>
+                <th scope="col">Readings</th>
+                <th scope="col">Missing</th>
+                <th scope="col">Range (NEM time)</th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @foreach (var channel in _summary.Channels)
+              {
+                <tr>
+                  <td>@channel.Nmi</td>
+                  <td>@channel.Channel</td>
+                  <td>@($"{channel.IntervalMinutes} min")</td>
+                  <td>@channel.ReadingCount.ToString("N0")</td>
+                  <td>@channel.MissingCount.ToString("N0")</td>
+                  <td>@channel.Range</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <details class="preview">
+          <summary>
+            <span class="preview-title">Readings preview</span>
+            <span class="muted">@_previewNote</span>
+          </summary>
+
+          <p class="muted note">The preview always shows interval readings for the selected channel.</p>
+
+          <div class="table-scroll" role="region" aria-label="Interval readings for the selected channel" tabindex="0">
+            <table class="readings">
+              <caption class="visually-hidden">
+                First 200 interval readings for the selected channel, in NEM market time
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Start (NEM time)</th>
+                  <th scope="col">End (NEM time)</th>
+                  <th scope="col" class="number">Value</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col">Quality</th>
+                  <th scope="col">Event</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var row in _preview)
+                {
+                  <tr>
+                    <td>@row.Start</td>
+                    <td>@row.End</td>
+                    <td class="number">@(row.Value.Length == 0 ? "-" : row.Value)</td>
+                    <td>@row.Uom</td>
+                    <td>@row.Quality</td>
+                    <td>@(row.Event.Length == 0 ? "-" : row.Event)</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
     }
   }

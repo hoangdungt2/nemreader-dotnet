@@ -1,6 +1,6 @@
 // Turns the drop zone into a file source. The file is read in the browser and
 // handed to .NET as bytes; nothing is sent over the network.
-export function enable(elementId, dotNetRef) {
+export function enable(elementId, dotNetRef, maxBytes) {
   const zone = document.getElementById(elementId);
 
   if (!zone) {
@@ -34,6 +34,13 @@ export function enable(elementId, dotNetRef) {
     const file = event.dataTransfer?.files?.[0];
 
     if (!file) {
+      return;
+    }
+
+    // Check before reading: a hundred megabyte file should never be pulled
+    // into the tab just to be rejected.
+    if (file.size > maxBytes) {
+      await dotNetRef.invokeMethodAsync("OnFileTooLarge", file.name, file.size);
       return;
     }
 
