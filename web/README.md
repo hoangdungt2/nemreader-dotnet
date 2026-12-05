@@ -204,12 +204,18 @@ next to `index.html` and are never swallowed by the `/*` app shell rule:
 
 - `wwwroot/robots.txt` and `wwwroot/sitemap.xml`, with the content types set in
   `_headers` as well as by their extensions.
-- `wwwroot/guide/nem12/index.html`, a plain HTML page with its own title,
-  canonical link and share tags. `_redirects` sends `/guide/nem12` to the
-  version with the slash.
+- `wwwroot/guide/nem12/index.html`, "How to get your NEM12 meter data file": a
+  plain HTML page with its own title, canonical link, Article structured data
+  and share tags, a contents list, and one section per state. It follows the
+  system colour scheme, needs no JavaScript, and `_redirects` sends
+  `/guide/nem12` to the version with the slash. The app links to it from the
+  footer, from the drop zone and from the empty state.
 - `wwwroot/og-image.png`, the 1200x630 share card. Regenerate it with
   `cd tests && node og-image.mjs`; it is drawn in headless Chromium from the
   markup in that script, in the same blue tile style as `favicon.svg`.
+- `docs/screenshot.png`, the screenshot in the top level README. Regenerate it
+  with `cd tests && node screenshot.mjs` after a publish; it loads the built in
+  sample and hovers the chart so the legend shows a reading.
 - `wwwroot/index.html` carries a static summary inside `#app` so the page says
   what it is before the WebAssembly bundle loads, and a `<noscript>` note.
   Blazor replaces the summary when it renders.
