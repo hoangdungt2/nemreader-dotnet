@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-theme-preference="system">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="How to read a NEM12 file: the rows AEMO defines for Australian interval meter data, what E1 and B1 mean, and how to open one in your browser." />
+  <meta name="author" content="Jose Vu" />
+  <title>How to read a NEM12 file - NemReader guide</title>
+  <link rel="canonical" href="https://nemreader.josevu.com/guide/nem12/" />
+
+  <meta property="og:title" content="How to read a NEM12 file - NemReader guide" />
+  <meta property="og:description" content="The rows AEMO defines for Australian interval meter data, what E1 and B1 mean, and how to open one in your browser." />
+  <meta property="og:url" content="https://nemreader.josevu.com/guide/nem12/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="NemReader by Jose Vu" />
+  <meta property="og:image" content="https://nemreader.josevu.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="NemReader: view NEM12 / NEM13 meter data in your browser. Your file never leaves your browser." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://nemreader.josevu.com/og-image.png" />
+  <meta name="theme-color" content="#f8fafc" id="theme-color" />
+  <base href="/" />
+
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+  <script>
+    // Static pages follow the operating system setting; the app itself also
+    // offers a saved choice.
+    (() => {
+      const dark = Boolean(window.matchMedia) && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const root = document.documentElement;
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.themePreference = "system";
+      root.style.colorScheme = dark ? "dark" : "light";
+    })();
+  </script>
+
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+
+<body>
+  <div class="page">
+    <header class="masthead">
+      <p class="byline"><a href="/">NemReader</a> by <a href="https://josevu.com/">Jose Vu</a></p>
+      <h1>How to read a NEM12 file</h1>
+      <p class="tagline">
+        A NEM12 file is plain CSV, so you can read it in any text editor. Here is
+        what the rows mean, and how to see the data as a chart instead.
+      </p>
+    </header>
+
+    <article class="doc">
+      <section class="panel">
+        <h2>What a NEM12 file is</h2>
+        <p>
+          NEM12 is the format AEMO defines for interval meter data in the
+          National Electricity Market. Your electricity distributor or retailer
+          sends it as a CSV file, usually zipped, and it holds the readings for
+          one or more meters (NMIs) over a date range. Each reading is the energy
+          used in an interval: 30 minutes for most meters, 15 minutes for newer
+          ones. NEM13 is the older accumulated format, where a meter register is
+          read once and the difference between reads is the consumption.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>The rows</h2>
+        <p>Every row starts with a record indicator, which says what kind of row it is.</p>
+        <table>
+          <thead>
+            <tr><th scope="col">Indicator</th><th scope="col">Row</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>100</td><td>File header: format version, when the file was made, and who made it.</td></tr>
+            <tr><td>200</td><td>NMI data: one row per NMI and channel, with the unit of measure and the interval length.</td></tr>
+            <tr><td>300</td><td>Interval data: one row per day, with one value per interval.</td></tr>
+            <tr><td>400</td><td>Interval events: codes and descriptions that explain unusual readings.</td></tr>
+            <tr><td>500</td><td>B2B details: a change of retailer or meter at the site.</td></tr>
+            <tr><td>900</td><td>End of the file.</td></tr>
+          </tbody>
+        </table>
+        <p>
+          NEM13 files drop the 200 and 300 rows for 250 rows, which hold
+          accumulated register reads instead of interval values.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>A small example</h2>
+        <p>This is the shape of a 30 minute file with one meter:</p>
+        <div class="example">100,NEM12,200405011135,MDA1,Ret1
+200,VABD000163,E1,1,E1,N1,METSER123,kWh,30,
+300,20040201,1.111,1.111,...,1.111,A,,,
+900</div>
+        <p>
+          The 300 row above is one day, 1 February 2004, and carries 48 values
+          for that day. The fields after the values are the quality flag
+          (<code>A</code> for actual, <code>S</code> for substituted), an
+          optional event code and description, and when the record was updated.
+          A day with a value missing has an empty field where that interval
+          should be.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Channel codes</h2>
+        <ul>
+          <li><code>E1</code> general consumption, the energy the site took from the grid.</li>
+          <li><code>E2</code> controlled load, such as an off-peak hot water system.</li>
+          <li><code>B1</code> solar (PV) export, the energy the site sent back to the grid.</li>
+          <li><code>K1</code> reactive power, measured in kVArh.</li>
+        </ul>
+        <p>
+          In NEM13 files the general consumption register is often
+          <code>11</code> instead of <code>E1</code>. The unit of measure on the
+          200 row tells you what the numbers are: kWh for energy, kVArh for
+          reactive power.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Open one in your browser</h2>
+        <p>
+          <a href="/">NemReader</a> opens a NEM12 or NEM13 file in this browser:
+          drop the file on the page, or press "Try a sample" if you do not have
+          one handy. You get a summary, the channels, an interval chart, daily
+          totals and a CSV download. The file is read on your device and is never
+          uploaded.
+        </p>
+        <p>
+          No tool of any kind is required to read the CSV itself. A text editor
+          and the AEMO NEM12 specification are enough; a viewer just saves you
+          counting 48 values per day.
+        </p>
+      </section>
+    </article>
+
+    <footer class="footer">
+      <nav aria-label="About NemReader">
+        <ul class="footer-links">
+          <li><a href="/">NemReader</a></li>
+          <li><a href="https://josevu.com/">josevu.com</a></li>
+          <li><a href="https://josevu.com/posts/nemreader_dotnet/">The NemReader story</a></li>
+          <li><a href="https://github.com/hoangdungt2/nemreader-dotnet">Source on GitHub</a></li>
+          <li><a href="https://www.nuget.org/packages/NemReader">NemReader on NuGet</a></li>
+        </ul>
+      </nav>
+    </footer>
+  </div>
+</body>
+
+</html>

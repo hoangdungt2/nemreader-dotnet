@@ -12,7 +12,8 @@ const contentTypes = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".txt": "text/plain; charset=utf-8",
-  ".wasm": "application/wasm"
+  ".wasm": "application/wasm",
+  ".xml": "application/xml; charset=utf-8"
 };
 
 export function startServer(root, port = 0) {

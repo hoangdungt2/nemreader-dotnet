@@ -11,6 +11,23 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+# Served as real files, not through the app shell. The content types match the
+# file extensions, and they are set here as well so a misconfigured host cannot
+# turn them into HTML.
+/robots.txt
+  Cache-Control: public, max-age=3600
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+  Content-Type: application/xml; charset=utf-8
+
+/og-image.png
+  Cache-Control: public, max-age=86400
+
+/guide/*
+  Cache-Control: public, max-age=0, must-revalidate
+
 /_framework/*
   Cache-Control: public, max-age=31536000, immutable
 
