@@ -356,6 +356,48 @@ try {
   check(/Last checked 6 December 2026/.test(guideBody), "the guide shows when it was last checked");
   check(/general information, not advice/i.test(guideBody), "the guide carries its disclaimer");
 
+  // The wording checks read the text with its line breaks folded away.
+  const guideText = guideBody.replace(/\s+/g, " ");
+
+  check(/It is on your bill and has 10 or 11 characters/.test(guideText), "the guide describes the NMI as 10 or 11 characters");
+  check(
+    /must use reasonable endeavours, which is not a guaranteed date/.test(guideText),
+    "the guide says the delivery time is not a guaranteed date"
+  );
+  check(
+    /single NMI within 10 business days/.test(guideText) && !/10 to 20 business days/.test(guideText),
+    "Ausgrid's timing matches Ausgrid's page"
+  );
+  check(
+    /ask only when you need to/.test(guideText) && !/Ausgrid and Energex/.test(guideText),
+    "the charge warning is Ausgrid's, with no promise that requests are free"
+  );
+  check(
+    /Some older meters only record running totals/.test(guideText),
+    "the guide explains meters that only record running totals"
+  );
+  check(
+    /you may need to adjust for daylight saving if your tariff is time-of-use/.test(guideText),
+    "the guide notes the AEST daylight saving adjustment"
+  );
+  check(
+    /Solar export is not the same as total solar generation/.test(guideText),
+    "the guide says solar export is not total generation"
+  );
+  check(
+    /Use the file as it arrived/.test(guideText) && /does not upload it/.test(guideText),
+    "the guide says to use the file as it arrived and that it is not uploaded"
+  );
+  check(!/Upload the file/.test(guideText), "the guide never tells readers to upload their file");
+  check(
+    /including electricity taken from the grid and solar electricity sent to the grid/.test(guideText),
+    "the sample request asks for grid and solar channels"
+  );
+  check(
+    /usually quick/.test(guideText) && !/about a minute/.test(guideText),
+    "the SA Power Networks step does not promise a download time"
+  );
+
   const guideSections = [
     ["your-rights", "Your rights (general)"],
     ["victoria", "Victoria"],
