@@ -34,7 +34,7 @@ sample ??= fileURLToPath(
 
 const themeKey = "nemreader-theme";
 const privacyText =
-  "Your file is processed in this browser and is not uploaded. Downloads you choose to save stay on your device. The only thing this page stores is your theme choice.";
+  "Your meter file is never uploaded. We use cookie-free Cloudflare Web Analytics to count page visits; it never sees your file. The only thing saved in your browser is your theme choice.";
 
 const failures = [];
 
