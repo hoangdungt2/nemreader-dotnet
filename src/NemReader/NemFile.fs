@@ -16,6 +16,18 @@ module ReadOptions =
 /// Read NEM12 and NEM13 files from paths, text, bytes or streams.
 module NemFile =
 
+  /// NEM files are meant to be ASCII or UTF-8, but some exports use a single
+  /// byte encoding, so fall back to Latin-1 rather than produce replacement
+  /// characters and a page of warnings.
+  let private strictUtf8 = UTF8Encoding(false, true)
+  let private latin1 = Encoding.GetEncoding(28591)
+
+  let private decode (bytes: byte[]) : string =
+    try
+      strictUtf8.GetString bytes
+    with :? DecoderFallbackException ->
+      latin1.GetString bytes
+
   let private stripBom (text: string) =
     if text.Length > 0 && text[0] = '\uFEFF' then text.Substring 1 else text
 
@@ -74,23 +86,64 @@ module NemFile =
   let readText (options: ReadOptions) (fileName: string) (text: string) : Result<NemData, NemError> =
     readLines options fileName (splitLines (stripBom text))
 
-  /// Parse a file from its raw bytes, detecting single entry zip archives.
+  let private zipEntries (archive: ZipArchive) : ZipArchiveEntry list =
+    archive.Entries
+    |> Seq.filter (fun entry -> not (String.IsNullOrEmpty entry.Name))
+    |> Seq.toList
+
+  /// Prefer the first CSV entry, as zip files exported from a folder often
+  /// carry other files alongside the data.
+  let private chooseEntry (entries: ZipArchiveEntry list) : ZipArchiveEntry option =
+    let isCsv (entry: ZipArchiveEntry) =
+      entry.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)
+
+    match entries |> List.tryFind isCsv with
+    | Some entry -> Some entry
+    | None ->
+      match entries with
+      | [ entry ] -> Some entry
+      | _ -> None
+
+  /// Expanded size allowed for a single zip entry. Meter files are a few
+  /// megabytes; anything near this is a mistake or a zip bomb.
+  let private maxExpandedBytes = 200L * 1024L * 1024L
+
+  let private readEntry (entry: ZipArchiveEntry) : byte[] =
+    if entry.Length > maxExpandedBytes then
+      raise (InvalidDataException $"The file inside the zip expands to more than {maxExpandedBytes / 1024L / 1024L} MB")
+
+    use entryStream = entry.Open()
+    use buffer = new MemoryStream()
+    let chunk = Array.zeroCreate<byte> 81920
+    let mutable total = 0L
+    let mutable bytesRead = entryStream.Read(chunk, 0, chunk.Length)
+
+    while bytesRead > 0 do
+      total <- total + int64 bytesRead
+
+      if total > maxExpandedBytes then
+        raise (InvalidDataException $"The file inside the zip expands to more than {maxExpandedBytes / 1024L / 1024L} MB")
+
+      buffer.Write(chunk, 0, bytesRead)
+      bytesRead <- entryStream.Read(chunk, 0, chunk.Length)
+
+    buffer.ToArray()
+
+  /// Parse a file from its raw bytes, detecting zip archives.
   let readBytes (options: ReadOptions) (fileName: string) (bytes: byte[]) : Result<NemData, NemError> =
     if bytes.Length >= 2 && bytes[0] = 0x50uy && bytes[1] = 0x4Buy then
       try
         use stream = new MemoryStream(bytes)
         use archive = new ZipArchive(stream, ZipArchiveMode.Read)
 
-        match archive.Entries |> Seq.toList with
-        | [ entry ] ->
-          use entryStream = entry.Open()
-          use reader = new StreamReader(entryStream, Encoding.UTF8)
-          readText options entry.FullName (reader.ReadToEnd())
-        | _ -> Error(InvalidZip "Only zip files with one file are supported")
+        match chooseEntry (zipEntries archive) with
+        | Some entry -> readText options entry.FullName (decode (readEntry entry))
+        | None ->
+          Error(InvalidZip "The zip file does not contain a CSV file. Unzip it and choose the NEM12 or NEM13 CSV inside.")
       with
       | :? InvalidDataException as error -> Error(InvalidZip error.Message)
     else
-      readText options fileName (Encoding.UTF8.GetString bytes)
+      readText options fileName (decode bytes)
 
   /// Parse a file from an open stream.
   let readStream (options: ReadOptions) (fileName: string) (stream: Stream) : Result<NemData, NemError> =

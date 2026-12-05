@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://nemreader.josevu.com/sitemap.xml

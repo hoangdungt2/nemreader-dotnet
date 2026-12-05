@@ -1,0 +1,12 @@
+# Cloudflare Pages serves a real file from the output directory before it looks
+# at these rules, so /robots.txt, /sitemap.xml, /og-image.png and
+# /guide/nem12/index.html are served as themselves. The catch-all below only
+# runs for paths that match no file, which keeps deep links to the Blazor app
+# working.
+
+# A directory without its trailing slash goes to the version with the slash so
+# the static guide page is what gets served, not the app shell.
+/guide/nem12    /guide/nem12/   308
+
+# Any other path that is not a file returns the app shell.
+/*    /index.html   200

@@ -1,20 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
     <RootNamespace>NemReader</RootNamespace>
     <AssemblyName>NemReader</AssemblyName>
     <FSharpCoreImplicitPackageVersion>6.0.7</FSharpCoreImplicitPackageVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <WarningLevel>5</WarningLevel>
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <PropertyGroup>
     <PackageId>NemReader</PackageId>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Authors>Jose Vu</Authors>
-    <Description>F# library for reading AEMO NEM12 (interval) and NEM13 (accumulated) meter data files.</Description>
-    <PackageTags>nem12;nem13;aemo;energy;metering;electricity;fsharp</PackageTags>
+    <Description>Parses AEMO NEM12 (interval) and NEM13 (accumulated) electricity meter data files. Works from C# or F#, with no dependencies beyond FSharp.Core. View a file online at https://nemreader.josevu.com</Description>
+    <PackageTags>nem12;nem13;aemo;mdff;australia;electricity;energy;smart-meter;metering;interval-data;csv;fsharp;dotnet</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/hoangdungt2/nemreader-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
@@ -29,8 +30,8 @@
     <Compile Include="NemFile.fs" />
     <Compile Include="SplitDays.fs" />
     <Compile Include="Frame.fs" />
+    <Compile Include="Summary.fs" />
     <Compile Include="Outputs.fs" />
-    <Compile Include="CommandLine.fs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,808 @@
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ink: #0f172a;
+  --muted: #55657a;
+  --line: #d7dee8;
+  --panel: #ffffff;
+  --page: #f8fafc;
+  --accent: #1d4ed8;
+  --accent-ink: #ffffff;
+  --warning: #b45309;
+  --danger: #b91c1c;
+
+  /* Chart tokens are read by nemreader-charts.js so the page and the canvas
+     always use the same colours. */
+  --chart-line: #1d4ed8;
+  --chart-bar: #1d4ed8;
+  --chart-bar-fill: #60a5fa;
+  --chart-warn: #b45309;
+  --chart-warn-fill: #f59e0b;
+  --chart-axis: #334155;
+  --chart-grid: #d5deea;
+  --chart-ticks: #94a3b8;
+  --chart-cursor: #475569;
+  --chart-select: rgba(29, 78, 216, 0.12);
+  --chart-gap: #b45309;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e2e8f0;
+  --muted: #a3b1c2;
+  --line: #2a3950;
+  --panel: #0f172a;
+  --page: #020617;
+  --accent: #7dd3fc;
+  --accent-ink: #020617;
+  --warning: #fbbf24;
+  --danger: #fca5a5;
+
+  --chart-line: #7dd3fc;
+  --chart-bar: #60a5fa;
+  --chart-bar-fill: #2563eb;
+  --chart-warn: #fbbf24;
+  --chart-warn-fill: #b45309;
+  --chart-axis: #e2e8f0;
+  --chart-grid: #334155;
+  --chart-ticks: #64748b;
+  --chart-cursor: #94a3b8;
+  --chart-select: rgba(125, 211, 252, 0.18);
+  --chart-gap: #fbbf24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* One link colour for the whole page, including the parts that are plain HTML
+   rather than Blazor components. */
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.masthead-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+.byline {
+  margin: 0.1rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.byline a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.byline a:hover {
+  color: var(--ink);
+}
+
+/* Three buttons with aria-pressed, so the current choice is announced. */
+.theme-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.theme-switch button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.45rem 0.8rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.theme-switch button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+
+.theme-switch button:last-child {
+  border-radius: 0 7px 7px 0;
+}
+
+.theme-switch button + button {
+  border-left: 1px solid var(--line);
+}
+
+.theme-switch button:hover {
+  color: var(--accent);
+}
+
+.theme-switch button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tagline {
+  margin: 0.75rem 0 0;
+  font-size: 1.05rem;
+}
+
+.privacy {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  font-size: 0.95rem;
+}
+
+.drop-zone {
+  margin: 1.5rem 0 0;
+  padding: 1.5rem 1rem;
+  border: 2px dashed var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.drop-zone.is-dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.file-input {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0.4rem;
+}
+
+.file-input::file-selector-button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  margin-right: 0.6rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.hint {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.file-name {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.status {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.4rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1rem;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.panel {
+  margin: 1rem 0;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  min-width: 0;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 1rem 0 0;
+}
+
+.facts dt {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+
+select {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.button.secondary {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.toggle button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 44px;
+  padding: 0.5rem 0.8rem;
+  border: 0;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.toggle button + button {
+  border-left: 1px solid var(--line);
+}
+
+.toggle button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--page);
+}
+
+.chart {
+  width: 100%;
+  min-height: 340px;
+  margin-top: 1rem;
+  overflow: hidden;
+}
+
+/* uPlot draws the axes and series on canvas, but the legend and the cursor
+   guides are DOM, so they follow the theme from here. */
+.chart .u-legend {
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.chart .u-legend .u-value {
+  color: var(--ink);
+}
+
+.chart .u-hz .u-cursor-x,
+.chart .u-vt .u-cursor-y {
+  border-right-color: var(--chart-cursor);
+}
+
+.chart .u-hz .u-cursor-y,
+.chart .u-vt .u-cursor-x {
+  border-bottom-color: var(--chart-cursor);
+}
+
+.chart .u-select {
+  background: var(--chart-select);
+}
+
+.chart-summary {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.chart-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+.note {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+}
+
+.details {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.details summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.details p,
+.details ul {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  border-color: var(--warning);
+}
+
+.error {
+  border-color: var(--danger);
+}
+
+.empty {
+  border-color: var(--muted);
+}
+
+.panel p {
+  overflow-wrap: anywhere;
+}
+
+.preview summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.preview-title {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+table.channels,
+table.readings {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+table.channels {
+  font-size: 0.9rem;
+}
+
+table.readings {
+  font-size: 0.85rem;
+}
+
+table.channels th,
+table.channels td,
+table.readings th,
+table.readings td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+table.channels th,
+table.readings th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+table.readings .number {
+  text-align: right;
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.footer p {
+  margin: 0.5rem 0 0;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer a {
+  color: var(--accent);
+}
+
+.footer-links a {
+  display: inline-block;
+  padding: 0.15rem 0;
+}
+
+.footer a:hover {
+  color: var(--ink);
+}
+
+.loading {
+  padding: 3rem 1.25rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* index.html carries a static summary of the page so the content is readable
+   before the WebAssembly bundle arrives, and with JavaScript turned off. Blazor
+   replaces everything inside #app when it renders, so these rules only apply to
+   that first paint. The summary reuses the app's own tokens and layout, which
+   keeps the handover quiet instead of a flash of a differently styled page. */
+#app > .loading {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 0.25rem;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.static-intro {
+  padding-top: 0.5rem;
+}
+
+.static-intro h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+.static-intro .tagline {
+  margin-top: 0.35rem;
+}
+
+.static-intro .panel ul {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.static-intro .panel li {
+  margin: 0.4rem 0;
+}
+
+.static-intro .panel p {
+  margin: 0.6rem 0 0;
+}
+
+.static-intro code,
+.doc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+
+/* The static summary and the guide pages are plain HTML, so they set their own
+   link colour. The app styles links where it uses them. */
+.static-intro a,
+.doc a {
+  color: var(--accent);
+}
+
+.static-intro a:hover,
+.doc a:hover {
+  color: var(--ink);
+}
+
+.faq dt {
+  margin: 0.9rem 0 0.15rem;
+  font-weight: 600;
+}
+
+.faq dt:first-child {
+  margin-top: 0.4rem;
+}
+
+.faq dd {
+  margin: 0;
+}
+
+.noscript-note {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  font-size: 0.95rem;
+}
+
+/* The static guide pages under /guide use the same shell as the app. */
+.doc {
+  margin-top: 1.25rem;
+}
+
+.doc p {
+  margin: 0.6rem 0 0;
+}
+
+.doc ul,
+.doc ol {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.doc li {
+  margin: 0.35rem 0;
+}
+
+.doc .example {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: pre;
+}
+
+.doc table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.doc th,
+.doc td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc th {
+  font-weight: 600;
+}
+
+/* The state guide is longer than the app, so it gets a table of contents, one
+   heading level more, and a few pieces that only appear there. */
+.guide-toc {
+  margin-top: 1.5rem;
+}
+
+.guide-toc h2 {
+  font-size: 1.1rem;
+}
+
+.guide-toc ol {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+  columns: 1;
+  column-gap: 2rem;
+}
+
+@media (min-width: 700px) {
+  .guide-toc ol {
+    columns: 2;
+  }
+}
+
+.guide-toc li {
+  margin: 0.35rem 0;
+  break-inside: avoid;
+}
+
+.doc h3 {
+  margin: 1.3rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+.doc h3:first-of-type {
+  margin-top: 0.9rem;
+}
+
+.doc h4 {
+  margin: 1rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.doc blockquote {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--page);
+}
+
+.doc blockquote p {
+  margin: 0;
+}
+
+.doc .meta {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.doc [id] {
+  scroll-margin-top: 1rem;
+}
+
+.doc .back-to-top {
+  margin: 0.9rem 0 0;
+  font-size: 0.9rem;
+}
+
+#blazor-error-ui {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 0.9rem 1.25rem;
+  background: #fef3c7;
+  color: #78350f;
+  box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+}
+
+#blazor-error-ui .dismiss {
+  float: right;
+  cursor: pointer;
+}
+
+#blazor-error-ui a {
+  margin-left: 0.5rem;
+}
+
+@media (max-width: 520px) {
+  .masthead-top {
+    gap: 0.75rem;
+  }
+
+  .theme-switch {
+    width: 100%;
+  }
+
+  .theme-switch button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

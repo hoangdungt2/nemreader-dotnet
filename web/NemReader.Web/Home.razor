@@ -1,0 +1,301 @@
+<div class="page" aria-busy="@Aria(_busy)">
+  <header class="masthead">
+    <div class="masthead-top">
+      <div class="brand">
+        <h1>NemReader</h1>
+        <p class="byline">by <a href="https://josevu.com/" target="_blank" rel="noopener noreferrer">Jose Vu</a></p>
+      </div>
+
+      <div class="theme-switch" role="group" aria-label="Colour theme" aria-describedby="theme-note">
+        <button id="theme-system"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.System)"
+                @onclick="() => SetTheme(ThemeChoice.System)">System</button>
+        <button id="theme-light"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.Light)"
+                @onclick="() => SetTheme(ThemeChoice.Light)">Light</button>
+        <button id="theme-dark"
+                type="button"
+                aria-pressed="@Aria(_themeChoice == ThemeChoice.Dark)"
+                @onclick="() => SetTheme(ThemeChoice.Dark)">Dark</button>
+      </div>
+    </div>
+
+    <p id="theme-note" class="visually-hidden">System follows your device colour setting.</p>
+    <p class="tagline">Look at NEM12 and NEM13 meter data without installing anything.</p>
+    <p class="privacy">
+      Your meter file is never uploaded. We use cookie-free Cloudflare Web
+      Analytics to count page visits; it never sees your file. The only thing
+      saved in your browser is your theme choice.
+    </p>
+  </header>
+
+  <section id="drop-zone" class="drop-zone">
+    <label class="field-label" for="file-input">Meter data file</label>
+    <InputFile id="file-input"
+               class="file-input"
+               OnChange="OnFileSelected"
+               accept=".csv,.txt,.zip"
+               aria-describedby="file-hint" />
+
+    <p id="file-hint" class="hint">
+      NEM12 or NEM13 data as CSV, TXT or ZIP, up to 50&nbsp;MB. Files over
+      10&nbsp;MB are read in this tab and can take a few seconds.
+    </p>
+
+    <p class="hint">
+      No file to hand?
+      <button type="button" class="button secondary" @onclick="LoadSample">Try a sample</button>
+    </p>
+
+    <p class="hint">
+      Need the file from your distributor or retailer?
+      <a href="/guide/nem12/">How to get your NEM12 file</a>
+    </p>
+
+    @if (_fileName is not null)
+    {
+      <p class="file-name">@_fileName <span class="muted">(@FormatSize(_fileSize))</span></p>
+    }
+  </section>
+
+  <p class="status" role="status" aria-live="polite">
+    @if (_busy)
+    {
+      <span class="spinner" aria-hidden="true"></span>
+    }
+    @StatusText
+  </p>
+
+  @if (_sizeWarning is not null)
+  {
+    <div class="panel warning">
+      <strong>Large file.</strong>
+      <p>@_sizeWarning</p>
+    </div>
+  }
+
+  @if (_errorTitle is not null)
+  {
+    <div class="panel error" role="alert">
+      <h2>@_errorTitle</h2>
+      @if (_errorNextStep is not null)
+      {
+        <p>@_errorNextStep</p>
+      }
+      @if (_errorDetail is not null)
+      {
+        <details class="details">
+          <summary>Technical details</summary>
+          <p>@_errorDetail</p>
+        </details>
+      }
+    </div>
+  }
+
+  @if (_emptyResult && _summary is not null)
+  {
+    <section class="panel empty">
+      <h2>No meter readings found</h2>
+      <p>
+        This file parsed as @_summary.Version but has no NMI or channel records.
+        @(_fileSize == 0 ? "The file is empty." : "")
+      </p>
+      <p>
+        Check that the export has NMI data rows: 200 and 300 for interval data,
+        250 for accumulated data. Then choose the file again.
+      </p>
+      <p>
+        If you do not have a file to open yet,
+        <a href="/guide/nem12/">here is how to get your NEM12 file</a>.
+      </p>
+      <details class="details">
+        <summary>Parser details</summary>
+        <p>Version: @_summary.Version</p>
+        @foreach (var warning in _summary.Warnings)
+        {
+          <p>@warning</p>
+        }
+      </details>
+    </section>
+  }
+
+  @if (_summary is not null && !_emptyResult)
+  {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Summary</h2>
+        <span class="muted">parsed in @_parseMilliseconds.ToString("0") ms</span>
+      </div>
+
+      <dl class="facts">
+        <div><dt>Version</dt><dd>@_summary.Version</dd></div>
+        <div><dt>NMIs</dt><dd>@_summary.NmiCount <span class="muted">@_summary.NmiList</span></dd></div>
+        <div><dt>Channels</dt><dd>@_summary.ChannelCount</dd></div>
+        <div><dt>Readings</dt><dd>@_summary.ReadingCount.ToString("N0")</dd></div>
+        <div><dt>Missing</dt><dd>@_summary.MissingCount.ToString("N0")</dd></div>
+        <div><dt>Intervals</dt><dd>@_summary.IntervalLengths</dd></div>
+        <div><dt>First interval starts</dt><dd>@_summary.FirstIntervalStarts</dd></div>
+        <div><dt>Last interval ends</dt><dd>@_summary.LastIntervalEnds</dd></div>
+      </dl>
+
+      @if (_summary.HeaderAssumed)
+      {
+        <p class="muted note">No header (100) row in this file, NEM12 was assumed.</p>
+      }
+
+      @if (_summary.Warnings.Length > 0)
+      {
+        <details class="details">
+          <summary>@_summary.Warnings.Length warning(s)</summary>
+          <ul>
+            @foreach (var warning in _summary.Warnings)
+            {
+              <li>@warning</li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+
+    @if (_channels.Length > 0)
+    {
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Chart</h2>
+          <div class="actions">
+            <label class="visually-hidden" for="channel">Channel</label>
+            <select id="channel" @bind="_selected" @bind:after="OnChannelChanged">
+              @foreach (var channel in _channels)
+              {
+                <option value="@channel.Key">@channel.Nmi @channel.ChannelSuffix (@channel.Uom)</option>
+              }
+            </select>
+
+            <div class="toggle" role="group" aria-label="Chart view">
+              <button type="button"
+                      aria-pressed="@Aria(_view == View.Intervals)"
+                      @onclick="() => SetView(View.Intervals)">Intervals</button>
+              <button type="button"
+                      aria-pressed="@Aria(_view == View.DailyTotals)"
+                      @onclick="() => SetView(View.DailyTotals)">Daily totals</button>
+            </div>
+
+            <button type="button"
+                    class="button"
+                    aria-label="@ExportLabel"
+                    @onclick="DownloadCsv">@ExportText</button>
+          </div>
+        </div>
+
+        <div id="chart"
+             class="chart"
+             role="img"
+             aria-label="@(_chartSummary ?? "Chart of the selected channel")"></div>
+
+        @if (_chartSummary is not null)
+        {
+          <p class="chart-summary">@_chartSummary</p>
+        }
+
+        @if (_chartNote is not null)
+        {
+          <p class="muted chart-note">@_chartNote</p>
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Channels</h2>
+        <div class="table-scroll" role="region" aria-label="Channels in this file" tabindex="0">
+          <table class="channels">
+            <caption class="visually-hidden">Channels in this file, with reading counts and date ranges in NEM market time</caption>
+            <thead>
+              <tr>
+                <th scope="col">NMI</th>
+                <th scope="col">Channel</th>
+                <th scope="col">Intervals</th>
+                <th scope="col">Readings</th>
+                <th scope="col">Missing</th>
+                <th scope="col">Range (NEM time)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach (var channel in _summary.Channels)
+              {
+                <tr>
+                  <td>@channel.Nmi</td>
+                  <td>@channel.Channel</td>
+                  <td>@($"{channel.IntervalMinutes} min")</td>
+                  <td>@channel.ReadingCount.ToString("N0")</td>
+                  <td>@channel.MissingCount.ToString("N0")</td>
+                  <td>@channel.Range</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <details class="preview">
+          <summary>
+            <span class="preview-title">Readings preview</span>
+            <span class="muted">@_previewNote</span>
+          </summary>
+
+          <p class="muted note">The preview always shows interval readings for the selected channel.</p>
+
+          <div class="table-scroll" role="region" aria-label="Interval readings for the selected channel" tabindex="0">
+            <table class="readings">
+              <caption class="visually-hidden">
+                First 200 interval readings for the selected channel, in NEM market time
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Start (NEM time)</th>
+                  <th scope="col">End (NEM time)</th>
+                  <th scope="col" class="number">Value</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col">Quality</th>
+                  <th scope="col">Event</th>
+                </tr>
+              </thead>
+              <tbody>
+                @foreach (var row in _preview)
+                {
+                  <tr>
+                    <td>@row.Start</td>
+                    <td>@row.End</td>
+                    <td class="number">@(row.Value.Length == 0 ? "-" : row.Value)</td>
+                    <td>@row.Uom</td>
+                    <td>@row.Quality</td>
+                    <td>@(row.Event.Length == 0 ? "-" : row.Event)</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+    }
+  }
+
+  <footer class="footer">
+    <nav aria-label="About NemReader">
+      <ul class="footer-links">
+        <li><a href="/guide/nem12/">How to get your NEM12 file</a></li>
+        <li><a href="https://josevu.com/" target="_blank" rel="noopener noreferrer">josevu.com</a></li>
+        <li><a href="https://josevu.com/posts/nemreader_dotnet/" target="_blank" rel="noopener noreferrer">The NemReader story</a></li>
+        <li><a href="https://github.com/hoangdungt2/nemreader-dotnet" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
+        <li><a href="https://www.nuget.org/packages/NemReader" target="_blank" rel="noopener noreferrer">NemReader on NuGet</a></li>
+      </ul>
+    </nav>
+
+    <p>
+      Built with the open-source
+      <a href="https://www.nuget.org/packages/NemReader" target="_blank" rel="noopener noreferrer">NemReader .NET library</a>.
+      Everything runs on your device.
+    </p>
+  </footer>
+</div>
