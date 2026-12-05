@@ -4,9 +4,15 @@
 //   node smoke.mjs                                  # serves ../../artifacts/web/wwwroot
 //   node smoke.mjs <publishDir> [sampleFile]        # serves another build
 //   node smoke.mjs --url https://example.com        # runs against a live site
+//   node smoke.mjs https://example.com              # the same, with a bare URL
 //
 // Set SMOKE_BIG_FILE=1 to also check the large file warning. It builds a file
 // just over 10 MB and parses it, which is slow on purpose.
+//
+// Cloudflare Web Analytics is the one third party the published page allows. Its
+// beacon script and its /cdn-cgi/rum request are ignored wherever requests are
+// counted, so a live run and a local run measure the same thing: parsing a file
+// still has to make no requests of its own.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -18,12 +24,16 @@ let publishDir = null;
 let sample = null;
 
 for (let index = 0; index < arguments_.length; index++) {
-  if (arguments_[index] === "--url") {
+  const value = arguments_[index];
+
+  if (value === "--url") {
     url = arguments_[++index];
+  } else if (/^https?:\/\//i.test(value)) {
+    url = value;
   } else if (!publishDir) {
-    publishDir = arguments_[index];
+    publishDir = value;
   } else if (!sample) {
-    sample = arguments_[index];
+    sample = value;
   }
 }
 
@@ -35,6 +45,29 @@ sample ??= fileURLToPath(
 const themeKey = "nemreader-theme";
 const privacyText =
   "Your meter file is never uploaded. We use cookie-free Cloudflare Web Analytics to count page visits; it never sees your file. The only thing saved in your browser is your theme choice.";
+
+// The beacon script and the endpoint it posts to. Nothing else may appear from
+// another origin, and nothing at all may be requested while a file is parsed.
+const beaconHosts = new Set(["static.cloudflareinsights.com", "cloudflareinsights.com"]);
+
+function isBeaconRequest(requestUrl) {
+  try {
+    const { hostname, pathname } = new URL(requestUrl);
+
+    if (hostname === "static.cloudflareinsights.com") {
+      return true;
+    }
+
+    return hostname === "cloudflareinsights.com" && pathname.startsWith("/cdn-cgi/rum");
+  } catch {
+    return false;
+  }
+}
+
+function withoutBeacons(requestUrls) {
+  return requestUrls.filter((requestUrl) => !isBeaconRequest(requestUrl));
+}
+
 
 const failures = [];
 
@@ -208,7 +241,7 @@ async function themeTokens(page, label) {
 }
 
 const server = url ? null : await startServer(publishDir);
-const baseUrl = url ?? server.url;
+const baseUrl = url ? new URL(url).toString() : server.url;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1100, height: 1000 }, colorScheme: "light" });
 const page = await context.newPage();
@@ -232,6 +265,23 @@ try {
   await waitForModules(page);
 
   check(true, "the app boots and renders the drop zone");
+
+  // The only third party the page may talk to is Cloudflare Web Analytics, and
+  // only from the beacon host. Everything else has to come from the page itself.
+  const pageOrigin = new URL(baseUrl).origin;
+  const thirdPartyRequests = requests.filter((requestUrl) => {
+    try {
+      return new URL(requestUrl).origin !== pageOrigin;
+    } catch {
+      return false;
+    }
+  });
+  const otherThirdParty = withoutBeacons(thirdPartyRequests);
+  check(
+    otherThirdParty.length === 0,
+    `loading the page fetches nothing from other places apart from the analytics beacon (${otherThirdParty.join(", ") || "none"})`
+  );
+  console.log(`  (analytics beacon requests so far: ${thirdPartyRequests.length - otherThirdParty.length})`);
 
   const privacy = (await page.textContent(".privacy")).replace(/\s+/g, " ").trim();
   check(privacy === privacyText, `the privacy note is honest about the theme choice (${privacy})`);
@@ -301,8 +351,70 @@ try {
   check(guide.status() === 200, `the guide page is served (${guide.status()})`);
   check((guide.headers()["content-type"] ?? "").startsWith("text/html"), "the guide page is HTML");
   const guideBody = await guide.text();
-  check(/How to read a NEM12 file/.test(guideBody), "the guide page has its own content");
   check(!/Loading NemReader/.test(guideBody), "the guide page is not the app shell");
+  check(/<h1[^>]*>How to get your NEM12 meter data file</.test(guideBody), "the guide has its own h1 in raw HTML");
+  check(/Last checked 6 December 2026/.test(guideBody), "the guide shows when it was last checked");
+  check(/general information, not advice/i.test(guideBody), "the guide carries its disclaimer");
+
+  const guideSections = [
+    ["your-rights", "Your rights (general)"],
+    ["victoria", "Victoria"],
+    ["nsw-act", "New South Wales and ACT"],
+    ["queensland", "Queensland"],
+    ["south-australia", "South Australia"],
+    ["tasmania", "Tasmania"],
+    ["wa-nt", "Western Australia and Northern Territory"],
+    ["retailers", "Retailers and other routes"],
+    ["after-the-file", "After you have the file"]
+  ];
+
+  for (const [anchor, heading] of guideSections) {
+    check(new RegExp(`<section class="panel" id="${anchor}"`, "i").test(guideBody), `the guide has the #${anchor} section in raw HTML`);
+    check(guideBody.includes(`>${heading}<`), `the guide has the "${heading}" heading in raw HTML`);
+    check(guideBody.includes(`href="#${anchor}"`), `the contents links to #${anchor}`);
+  }
+
+  const guideLinks = [
+    "https://energy-rules.aemc.gov.au/ner/588/461115",
+    "https://www.essentialenergy.com.au/partners/meter-data-requests",
+    "https://www.ausgrid.com.au/your-energy-use/your-meter-and-supply/access-your-meter-data/meter-data-request-form",
+    "https://www.myhomeenergy.com.au/",
+    "https://meterdata.ausnetservices.com.au/webui/",
+    "https://myenergy.powercor.com.au",
+    "https://myenergy.ue.com.au",
+    "https://www.jemena.com.au/myportal",
+    "https://www.endeavourenergy.com.au/for-your-home/energy-use-and-bills/meter-form",
+    "https://www.essentialenergy.com.au/web-forms/retail-customer-single-nmi-request",
+    "https://www.evoenergy.com.au/Your-Energy/Electricity-Meters/Request-meter-data",
+    "https://www.energex.com.au/contact-us/forms/metering-data-request-form",
+    "https://www.ergon.com.au/network/contact-us/forms/metering-data-request-form",
+    "https://customer.portal.sapowernetworks.com.au/meterdata/",
+    "https://tasrenew.org.au/meterfaq/",
+    "https://www.westernpower.com.au/resources-education/faqs/all-metering/meter-reading/",
+    "https://github.com/hoangdungt2/nemreader-dotnet/issues",
+    "https://nemreader.josevu.com"
+  ];
+
+  for (const href of guideLinks) {
+    check(guideBody.includes(`href="${href}"`), `the guide links to ${href} in raw HTML`);
+  }
+
+  const guideExternalLinks = [...guideBody.matchAll(/<a [^>]*href="https?:[^"]*"[^>]*>/gi)].map((match) => match[0]);
+  check(
+    guideExternalLinks.length > 10 && guideExternalLinks.every((tag) => /rel="noopener"/.test(tag)),
+    `every external link in the guide has rel="noopener" (${guideExternalLinks.length} checked)`
+  );
+  check(!/target="_blank"/.test(guideBody), "the guide opens links normally, without target=_blank");
+
+  const guideArticle = JSON.parse(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(guideBody)?.[1] ?? "null"
+  );
+  check(guideArticle?.["@type"] === "Article", "the guide has Article structured data");
+  check(guideArticle?.author?.name === "Jose Vu", "the guide structured data names Jose Vu as the author");
+  check(
+    guideArticle?.datePublished === "2026-12-06" && guideArticle?.dateModified === "2026-12-06",
+    "the guide structured data carries its dates"
+  );
 
   const byline = (await page.textContent(".byline")).replace(/\s+/g, " ").trim();
   check(byline === "by Jose Vu", `the header credits Jose Vu (${byline})`);
@@ -483,7 +595,10 @@ try {
   check(/30 min/.test(summary), "the interval length is shown");
 
   const requestsAfterParse = requests.slice(requestsBeforeParse);
-  check(requestsAfterParse.length === 0, `the sample is parsed without network requests (${requestsAfterParse.join(", ") || "none"})`);
+  check(
+    withoutBeacons(requestsAfterParse).length === 0,
+    `the sample is parsed without network requests (${withoutBeacons(requestsAfterParse).join(", ") || "none"}; ${requestsAfterParse.length - withoutBeacons(requestsAfterParse).length} analytics beacon request(s) ignored)`
+  );
 
   storage = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)));
   check(Object.keys(storage).join("|") === themeKey, `parsing stores nothing but the theme (${Object.keys(storage).join(", ") || "nothing"})`);
@@ -608,7 +723,10 @@ try {
   check(/2004-02-01 00:00/.test(pickedSummary), "the picked file shows its first interval start");
 
   const pickedRequests = requests.slice(requestsBeforeParse);
-  check(pickedRequests.length === 0, `the picked file is parsed without network requests (${pickedRequests.join(", ") || "none"})`);
+  check(
+    withoutBeacons(pickedRequests).length === 0,
+    `the picked file is parsed without network requests (${withoutBeacons(pickedRequests).join(", ") || "none"}; ${pickedRequests.length - withoutBeacons(pickedRequests).length} analytics beacon request(s) ignored)`
+  );
 
   const channelRows = await page.locator("table.channels tbody tr").count();
   check(channelRows === 2, `the channel table lists 2 channels (got ${channelRows})`);
