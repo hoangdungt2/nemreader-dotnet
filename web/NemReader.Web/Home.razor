@@ -49,6 +49,11 @@
       <button type="button" class="button secondary" @onclick="LoadSample">Try a sample</button>
     </p>
 
+    <p class="hint">
+      Need the file from your distributor or retailer?
+      <a href="/guide/nem12/">How to get your NEM12 file</a>
+    </p>
+
     @if (_fileName is not null)
     {
       <p class="file-name">@_fileName <span class="muted">(@FormatSize(_fileSize))</span></p>
@@ -100,6 +105,10 @@
       <p>
         Check that the export has NMI data rows: 200 and 300 for interval data,
         250 for accumulated data. Then choose the file again.
+      </p>
+      <p>
+        If you do not have a file to open yet,
+        <a href="/guide/nem12/">here is how to get your NEM12 file</a>.
       </p>
       <details class="details">
         <summary>Parser details</summary>
@@ -275,6 +284,7 @@
   <footer class="footer">
     <nav aria-label="About NemReader">
       <ul class="footer-links">
+        <li><a href="/guide/nem12/">How to get your NEM12 file</a></li>
         <li><a href="https://josevu.com/" target="_blank" rel="noopener noreferrer">josevu.com</a></li>
         <li><a href="https://josevu.com/posts/nemreader_dotnet/" target="_blank" rel="noopener noreferrer">The NemReader story</a></li>
         <li><a href="https://github.com/hoangdungt2/nemreader-dotnet" target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
