@@ -4,24 +4,57 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Read NEM12 and NEM13 meter data files in your browser. Your file is never uploaded, and the only thing saved is your theme choice. Built by Jose Vu." />
+  <meta name="description" content="View NEM12 and NEM13 meter data in your browser. Your file is never uploaded. Only your theme choice is saved; page visits are counted with cookie-free Cloudflare Web Analytics." />
   <meta name="author" content="Jose Vu" />
   <title>NemReader - NEM12 and NEM13 meter data viewer by Jose Vu</title>
   <base href="/" />
+  <link rel="canonical" href="https://nemreader.josevu.com/" />
 
   <meta property="og:title" content="NemReader - NEM12 and NEM13 meter data viewer" />
-  <meta property="og:description" content="Read NEM12 and NEM13 meter data files in your browser. Your file is never uploaded, and the only thing saved is your theme choice. Built by Jose Vu." />
+  <meta property="og:description" content="View NEM12 and NEM13 meter data in your browser. Your file is never uploaded. Only your theme choice is saved." />
   <meta property="og:url" content="https://nemreader.josevu.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="NemReader by Jose Vu" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://nemreader.josevu.com/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="NemReader: view NEM12 / NEM13 meter data in your browser. Your file never leaves your browser." />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="NemReader - NEM12 and NEM13 meter data viewer" />
-  <meta name="twitter:description" content="Read NEM12 and NEM13 meter data files in your browser. Built by Jose Vu." />
+  <meta name="twitter:description" content="View NEM12 and NEM13 meter data in your browser. Your file is never uploaded." />
+  <meta name="twitter:image" content="https://nemreader.josevu.com/og-image.png" />
+  <meta name="twitter:image:alt" content="NemReader: view NEM12 / NEM13 meter data in your browser." />
   <meta name="theme-color" content="#f8fafc" id="theme-color" />
 
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+  <!-- What the page is, for search engines and anything else that reads metadata. -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "NemReader",
+      "url": "https://nemreader.josevu.com/",
+      "description": "View NEM12 and NEM13 Australian electricity meter data files in a browser. The file is read on your device and is never uploaded.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Any (web browser)",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "license": "https://opensource.org/licenses/MIT",
+      "author": {
+        "@type": "Person",
+        "name": "Jose Vu",
+        "url": "https://josevu.com/"
+      },
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "AUD"
+      }
+    }
+  </script>
 
   <script>
     // Apply the saved theme, or the operating system setting, before the first
@@ -58,8 +91,121 @@
 </head>
 
 <body>
+  <noscript>
+    <div class="page">
+      <p class="noscript-note">
+        The NemReader viewer needs JavaScript, because the file is opened inside
+        this page and never sent to a server. The summary below still explains
+        what the tool does, and every link works.
+      </p>
+    </div>
+  </noscript>
+
   <div id="app">
     <div class="loading">Loading NemReader...</div>
+
+    <div class="page static-intro">
+      <header class="masthead">
+        <h1>NemReader</h1>
+        <p class="byline">by <a href="https://josevu.com/">Jose Vu</a></p>
+        <p class="tagline">View NEM12 and NEM13 Australian electricity meter files in your browser.</p>
+
+        <p class="privacy">
+          Your meter file is never uploaded. We use cookie-free Cloudflare Web
+          Analytics to count page visits; it never sees your file. The only thing
+          saved in your browser is your theme choice.
+        </p>
+      </header>
+
+      <section class="panel">
+        <h2>What NemReader is</h2>
+        <p>
+          NemReader opens NEM12 and NEM13 files: the CSV format that Australian
+          electricity distributors, retailers and metering data providers use to
+          hand over interval meter data for the National Electricity Market. The
+          file is read inside this page, so it is never uploaded. The tool is free
+          and open source under the MIT licence.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>What it shows</h2>
+        <ul>
+          <li>
+            A summary of the file: version, NMIs, channels, reading and missing
+            counts, interval length, and the first and last interval.
+          </li>
+          <li>
+            Every channel with its interval length, reading count, missing count
+            and date range in NEM market time.
+          </li>
+          <li>
+            An interval chart and a daily totals chart for the channel you pick.
+            Days with missing readings are marked.
+          </li>
+          <li>
+            A preview of the first 200 readings, and a CSV download of the
+            readings or the daily totals, built and saved in your browser.
+          </li>
+          <li>A built-in sample, so you can look around without a file of your own.</li>
+        </ul>
+        <p>
+          Each channel has a short code. <strong>E1</strong> is the general
+          consumption channel: energy the site took from the grid.
+          <strong>B1</strong> is the solar (PV) export channel: energy the site
+          sent back to the grid. Other codes you may see are E2 for controlled
+          load, such as an off-peak hot water system, and K1 for reactive power.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Questions</h2>
+        <dl class="faq">
+          <dt>What is NEM12?</dt>
+          <dd>
+            NEM12 is the file format AEMO defines for interval meter data in the
+            National Electricity Market. It is a CSV file: a header row, then a
+            200 row for each NMI and channel, then a 300 row for each day of
+            readings, usually 48 half-hour values or 96 fifteen-minute values.
+            NEM13 is the older accumulated format, which uses 250 rows instead.
+          </dd>
+
+          <dt>What do E1 and B1 mean?</dt>
+          <dd>
+            E1 is general consumption, the energy the site imported from the
+            grid. B1 is the export channel, usually rooftop solar generation sent
+            back to the grid. In NEM13 files the general consumption channel is
+            often <code>11</code> rather than E1.
+          </dd>
+
+          <dt>Is my data uploaded?</dt>
+          <dd>
+            No. The file is opened and parsed in this browser tab, and nothing
+            about it is sent anywhere. No file of yours is stored. Page visits are
+            counted with cookie-free Cloudflare Web Analytics, which never sees
+            your meter data.
+          </dd>
+
+          <dt>Which files are supported?</dt>
+          <dd>
+            NEM12 and NEM13 data as .csv or .txt, zipped or not (.zip), up to
+            50&nbsp;MB. Files over 10&nbsp;MB are read in the tab and can take a
+            few seconds.
+          </dd>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2>More</h2>
+        <ul>
+          <li><a href="https://josevu.com/posts/nemreader_dotnet/">The NemReader story</a>, on josevu.com</li>
+          <li><a href="https://github.com/hoangdungt2/nemreader-dotnet">Source on GitHub</a> (MIT)</li>
+          <li><a href="https://www.nuget.org/packages/NemReader">The NemReader .NET library on NuGet</a>, which does the parsing</li>
+          <li><a href="/guide/nem12/">How to read a NEM12 file</a></li>
+          <li><a href="https://josevu.com/">by Jose Vu</a></li>
+        </ul>
+      </section>
+    </div>
   </div>
 
   <div id="blazor-error-ui">

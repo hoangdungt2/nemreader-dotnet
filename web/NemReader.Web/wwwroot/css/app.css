@@ -554,6 +554,139 @@ table.readings .number {
   color: var(--muted);
 }
 
+/* index.html carries a static summary of the page so the content is readable
+   before the WebAssembly bundle arrives, and with JavaScript turned off. Blazor
+   replaces everything inside #app when it renders, so these rules only apply to
+   that first paint. The summary reuses the app's own tokens and layout, which
+   keeps the handover quiet instead of a flash of a differently styled page. */
+#app > .loading {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 0.25rem;
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.static-intro {
+  padding-top: 0.5rem;
+}
+
+.static-intro h1 {
+  margin: 0;
+  font-size: 1.9rem;
+  letter-spacing: -0.02em;
+}
+
+.static-intro .tagline {
+  margin-top: 0.35rem;
+}
+
+.static-intro .panel ul {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.static-intro .panel li {
+  margin: 0.4rem 0;
+}
+
+.static-intro .panel p {
+  margin: 0.6rem 0 0;
+}
+
+.static-intro code,
+.doc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.95em;
+}
+
+/* The static summary and the guide pages are plain HTML, so they set their own
+   link colour. The app styles links where it uses them. */
+.static-intro a,
+.doc a {
+  color: var(--accent);
+}
+
+.static-intro a:hover,
+.doc a:hover {
+  color: var(--ink);
+}
+
+.faq dt {
+  margin: 0.9rem 0 0.15rem;
+  font-weight: 600;
+}
+
+.faq dt:first-child {
+  margin-top: 0.4rem;
+}
+
+.faq dd {
+  margin: 0;
+}
+
+.noscript-note {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  font-size: 0.95rem;
+}
+
+/* The static guide pages under /guide use the same shell as the app. */
+.doc {
+  margin-top: 1.25rem;
+}
+
+.doc h2 {
+  font-size: 1.1rem;
+}
+
+.doc p {
+  margin: 0.6rem 0 0;
+}
+
+.doc ul,
+.doc ol {
+  margin: 0.6rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.doc li {
+  margin: 0.35rem 0;
+}
+
+.doc .example {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--page);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  white-space: pre;
+}
+
+.doc table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.doc th,
+.doc td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.doc th {
+  font-weight: 600;
+}
+
 #blazor-error-ui {
   display: none;
   position: fixed;

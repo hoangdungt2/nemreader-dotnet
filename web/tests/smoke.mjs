@@ -246,7 +246,7 @@ try {
   check((await page.getAttribute('meta[property="og:url"]', "content")) === "https://nemreader.josevu.com/", "og:url is the canonical site");
   check((await page.getAttribute('meta[property="og:type"]', "content")) === "website", "og:type is website");
   check(/NemReader/.test(await page.getAttribute('meta[property="og:site_name"]', "content")), "og:site_name is set");
-  check((await page.getAttribute('meta[name="twitter:card"]', "content")) === "summary", "twitter:card is a summary");
+  check((await page.getAttribute('meta[name="twitter:card"]', "content")) === "summary_large_image", "twitter:card is a large image card");
 
   const byline = (await page.textContent(".byline")).replace(/\s+/g, " ").trim();
   check(byline === "by Jose Vu", `the header credits Jose Vu (${byline})`);
