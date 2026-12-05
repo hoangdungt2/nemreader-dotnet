@@ -1,5 +1,8 @@
 # nemreader-dotnet
 
+[![NuGet](https://img.shields.io/nuget/v/NemReader.svg)](https://www.nuget.org/packages/NemReader)
+[![CI](https://github.com/hoangdungt2/nemreader-dotnet/actions/workflows/ci.yml/badge.svg)](https://github.com/hoangdungt2/nemreader-dotnet/actions/workflows/ci.yml)
+
 An F# library for reading the Australian Energy Market Operator (AEMO) meter
 data file formats:
 
@@ -12,6 +15,15 @@ The F# version keeps the same behaviour, and adds a functional API with
 immutable data and results instead of exceptions.
 
 The library has no dependencies beyond `FSharp.Core`.
+
+**Try it in your browser:** <https://nemreader.josevu.com>. Drop a NEM12 or
+NEM13 file on the page and it is parsed in the tab, never uploaded.
+
+No file to hand, or not sure where to get one? [How to get your NEM12 meter data
+file](https://nemreader.josevu.com/guide/nem12/) covers the distributor portals
+and request forms for each state, and what to ask your retailer for.
+
+![The NemReader web page with a sample NEM12 file open: the file drop zone, a summary of the file, an interval chart with one reading under the cursor, and the channel table](docs/screenshot.png)
 
 ## Supported frameworks
 
@@ -256,8 +268,10 @@ VABD000163[E1,Q1]
 
 `web/NemReader.Web` is a Blazor WebAssembly page that reads files with
 `NemFile.readBytes` in the tab, shows a summary and plots a channel. Nothing is
-uploaded, so it needs static hosting and nothing else. Build and size notes are
-in [web/README.md](web/README.md).
+uploaded, so it needs static hosting and nothing else. It is published at
+<https://nemreader.josevu.com>, and the page explaining how to get a file is at
+<https://nemreader.josevu.com/guide/nem12/>. Build, test and size notes are in
+[web/README.md](web/README.md).
 
 ## Differences from the Python original
 
@@ -295,6 +309,10 @@ dotnet test
 The repository includes a `global.json` that selects the .NET 8 SDK, so the
 build matches CI. The test project uses xunit and the example files from the
 original repository, under `tests/NemReader.Tests/examples`.
+
+## Support
+
+If this is useful, a star on GitHub helps other people find it.
 
 ## Credits
 
