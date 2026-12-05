@@ -247,6 +247,62 @@ try {
   check((await page.getAttribute('meta[property="og:type"]', "content")) === "website", "og:type is website");
   check(/NemReader/.test(await page.getAttribute('meta[property="og:site_name"]', "content")), "og:site_name is set");
   check((await page.getAttribute('meta[name="twitter:card"]', "content")) === "summary_large_image", "twitter:card is a large image card");
+  check(
+    (await page.getAttribute('meta[property="og:image"]', "content")) === "https://nemreader.josevu.com/og-image.png",
+    "og:image is an absolute URL on the canonical host"
+  );
+  check((await page.getAttribute('meta[property="og:image:width"]', "content")) === "1200", "og:image:width is 1200");
+  check((await page.getAttribute('meta[property="og:image:height"]', "content")) === "630", "og:image:height is 630");
+  check((await page.getAttribute('meta[property="og:image:alt"]', "content"))?.length > 20, "og:image has alt text");
+  check(
+    (await page.getAttribute('meta[name="twitter:image"]', "content")) === "https://nemreader.josevu.com/og-image.png",
+    "twitter:image is set"
+  );
+  check(
+    (await page.getAttribute('link[rel="canonical"]', "href")) === "https://nemreader.josevu.com/",
+    "the canonical link points at the site root"
+  );
+
+  const structured = await page.evaluate(() => {
+    const node = document.querySelector('script[type="application/ld+json"]');
+    return node ? JSON.parse(node.textContent) : null;
+  });
+  check(structured?.["@type"] === "WebApplication", "the structured data describes a web application");
+  check(structured?.author?.name === "Jose Vu", "the structured data names Jose Vu as the author");
+  check(structured?.url === "https://nemreader.josevu.com/", "the structured data carries the site URL");
+  check(structured?.offers?.price === "0", "the structured data says the app is free");
+
+  // Static files that must not fall through to the app shell.
+  const robots = await page.request.get(new URL("robots.txt", baseUrl).toString());
+  check(robots.status() === 200, `robots.txt is served (${robots.status()})`);
+  check((robots.headers()["content-type"] ?? "").startsWith("text/plain"), `robots.txt has a text content type (${robots.headers()["content-type"]})`);
+  const robotsBody = await robots.text();
+  check(/^User-agent: \*$/m.test(robotsBody), "robots.txt allows every agent");
+  check(robotsBody.includes("Sitemap: https://nemreader.josevu.com/sitemap.xml"), "robots.txt points at the sitemap");
+
+  const sitemap = await page.request.get(new URL("sitemap.xml", baseUrl).toString());
+  check(sitemap.status() === 200, `sitemap.xml is served (${sitemap.status()})`);
+  check(
+    /xml/.test(sitemap.headers()["content-type"] ?? ""),
+    `sitemap.xml has an XML content type (${sitemap.headers()["content-type"]})`
+  );
+  const sitemapBody = await sitemap.text();
+  check(sitemapBody.includes("<loc>https://nemreader.josevu.com/</loc>"), "the sitemap lists the app");
+  check(sitemapBody.includes("<loc>https://nemreader.josevu.com/guide/nem12/</loc>"), "the sitemap lists the guide");
+
+  const ogImage = await page.request.get(new URL("og-image.png", baseUrl).toString());
+  check(ogImage.status() === 200, `og-image.png is served (${ogImage.status()})`);
+  check(
+    (await ogImage.body()).length < 300 * 1024,
+    `og-image.png is under 300 KB (${Math.round((await ogImage.body()).length / 1024)} KB)`
+  );
+
+  const guide = await page.request.get(new URL("guide/nem12/", baseUrl).toString());
+  check(guide.status() === 200, `the guide page is served (${guide.status()})`);
+  check((guide.headers()["content-type"] ?? "").startsWith("text/html"), "the guide page is HTML");
+  const guideBody = await guide.text();
+  check(/How to read a NEM12 file/.test(guideBody), "the guide page has its own content");
+  check(!/Loading NemReader/.test(guideBody), "the guide page is not the app shell");
 
   const byline = (await page.textContent(".byline")).replace(/\s+/g, " ").trim();
   check(byline === "by Jose Vu", `the header credits Jose Vu (${byline})`);
@@ -379,6 +435,19 @@ try {
     `the inline head script applies the saved theme before the app boots (${earlyState.theme}/${earlyState.preference})`
   );
   check(earlyState.blazor === "undefined", "the theme does not wait for the Blazor bundle");
+
+  const earlyDocument = await early.evaluate(() => {
+    const intro = document.querySelector("#app .static-intro");
+    return {
+      text: intro ? intro.textContent.replace(/\s+/g, " ").trim() : "",
+      height: intro ? Math.round(intro.getBoundingClientRect().height) : 0,
+      loading: Boolean(document.querySelector("#app .loading"))
+    };
+  });
+  check(earlyDocument.height > 200, `the static summary is readable before the app boots (${earlyDocument.height}px tall)`);
+  check(earlyDocument.loading, "the loading line sits with the static summary");
+  check(/NEM12/.test(earlyDocument.text) && /B1/.test(earlyDocument.text), "the static summary explains NEM12 and the B1 channel");
+  check(/never uploaded/i.test(earlyDocument.text), "the static summary repeats the privacy promise");
   await early.close();
 
   // System follows the operating system, in both directions.

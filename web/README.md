@@ -197,6 +197,26 @@ web/
 - uPlot is vendored in `wwwroot/js` (MIT, license file included) so the page
   never talks to a CDN.
 
+## Static files around the app
+
+Cloudflare Pages serves a real file before it applies `_redirects`, so these sit
+next to `index.html` and are never swallowed by the `/*` app shell rule:
+
+- `wwwroot/robots.txt` and `wwwroot/sitemap.xml`, with the content types set in
+  `_headers` as well as by their extensions.
+- `wwwroot/guide/nem12/index.html`, a plain HTML page with its own title,
+  canonical link and share tags. `_redirects` sends `/guide/nem12` to the
+  version with the slash.
+- `wwwroot/og-image.png`, the 1200x630 share card. Regenerate it with
+  `cd tests && node og-image.mjs`; it is drawn in headless Chromium from the
+  markup in that script, in the same blue tile style as `favicon.svg`.
+- `wwwroot/index.html` carries a static summary inside `#app` so the page says
+  what it is before the WebAssembly bundle loads, and a `<noscript>` note.
+  Blazor replaces the summary when it renders.
+
+`node smoke.mjs` checks that each of these is served as itself with the right
+content type, and that the share image stays under 300 KB.
+
 ## Not here yet
 
 A worker for large files, channel overlays, offline install, and the deploy
