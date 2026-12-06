@@ -20,6 +20,7 @@
     <RepositoryUrl>https://github.com/hoangdungt2/nemreader-dotnet</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageProjectUrl>https://github.com/hoangdungt2/nemreader-dotnet</PackageProjectUrl>
+    <PackageReleaseNotes>Breaking: the command line code (NemReader.CommandLine) moved from the NemReader library to the NemReader.Cli project, so it is no longer in this package. Added a Summary module (channel summaries, daily totals, series), multi-entry zip support with a 200 MB cap, and a Latin-1 fallback for files that are not UTF-8. Full notes: https://github.com/hoangdungt2/nemreader-dotnet/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
